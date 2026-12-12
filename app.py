@@ -74,6 +74,15 @@ def render_login_screen() -> None:
             z-index: 1;
         }
 
+        /* Gentle 3.2s breathing glow on the logo */
+        @keyframes logoBreathe {
+            0%, 100% { filter: drop-shadow(0 0 6px rgba(244, 63, 94, 0.25)); transform: scale(1); }
+            50%      { filter: drop-shadow(0 0 16px rgba(244, 63, 94, 0.55)); transform: scale(1.025); }
+        }
+        .login-logo {
+            animation: logoBreathe 3.2s ease-in-out infinite;
+        }
+
         /* Keyframe animation that slides the glowing dash along the SVG path */
         @keyframes ecgSweep {
             0%   { stroke-dashoffset: 1400; }
@@ -200,7 +209,7 @@ def render_login_screen() -> None:
         st.markdown(
             f"""
             <div class="login-header">
-                <img src="data:image/png;base64,{logo_b64}" width="120" />
+                <img class="login-logo" src="data:image/png;base64,{logo_b64}" width="120" />
                 <div class="login-title">Blood Bank Registry</div>
                 <div class="login-sub">Sign in with your authorized credentials</div>
             </div>
