@@ -54,8 +54,9 @@ def login(email: str, password: str) -> tuple[bool, str]:
         st.session_state["user_id"] = response.user.id
         return True, "Login successful!"
     except Exception as e:
-        # If Supabase rejects the login (wrong password, etc.), return the error
-        return False, f"Login failed: {e}"
+        # Remove " or phone number" so the error matches our email-only login form
+        clean_err = str(e).replace(" or phone number", "")
+        return False, f"Login failed: {clean_err}"
 
 
 def logout() -> None:
