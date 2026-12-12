@@ -129,6 +129,21 @@ def render_login_screen() -> None:
         div[data-baseweb="input"]:has(button) input {
             padding-left: 2.6rem !important;
         }
+        /* Two identical shake keyframes so alternating between them replays on every failed attempt */
+        @keyframes shakeA {
+            0%, 100% { transform: translateX(0); }
+            20%      { transform: translateX(-10px); }
+            40%      { transform: translateX(10px); }
+            60%      { transform: translateX(-7px); }
+            80%      { transform: translateX(7px); }
+        }
+        @keyframes shakeB {
+            0%, 100% { transform: translateX(0); }
+            20%      { transform: translateX(-10px); }
+            40%      { transform: translateX(10px); }
+            60%      { transform: translateX(-7px); }
+            80%      { transform: translateX(7px); }
+        }
         </style>
 
         <!-- Soft bottom crimson horizon glow + existing 3 glowing ECG heartbeat rows -->
@@ -184,10 +199,24 @@ def render_login_screen() -> None:
 
         # Verify credentials through db.login() when Sign In is clicked
         if submitted:
-            ok, msg = db.login(email.strip(), password)
+            # Fail instantly if boxes are empty instead of waiting on a network call
+            if not email.strip() or not password:
+                ok, msg = False, "Login failed: You must provide either an email and a password"
+            else:
+                ok, msg = db.login(email.strip(), password)
+
             if ok:
+                st.session_state.pop("fail_count", None)
                 st.rerun()  # Reload page so the logged-in view appears immediately
             else:
+                # Increment fail counter and alternate shakeA / shakeB so CSS replays every time
+                count = st.session_state.get("fail_count", 0) + 1
+                st.session_state["fail_count"] = count
+                anim = "shakeA" if count % 2 == 1 else "shakeB"
+                st.markdown(
+                    f"<style>div[data-testid='stForm'] {{ animation: {anim} 0.18s linear; }}</style>",
+                    unsafe_allow_html=True,
+                )
                 st.error(msg)
 
 
