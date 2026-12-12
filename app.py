@@ -129,6 +129,23 @@ def render_login_screen() -> None:
         div[data-baseweb="input"]:has(button) input {
             padding-left: 2.6rem !important;
         }
+        /* Subtle crimson focus ring around whichever input box is active */
+        div[data-baseweb="input"] {
+            border: 1px solid transparent !important;
+            border-radius: 8px !important;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        div[data-baseweb="input"]:focus-within {
+            border-color: rgba(244, 63, 94, 0.65) !important;
+            box-shadow: 0 0 14px rgba(244, 63, 94, 0.25) !important;
+        }
+        /* Soft crimson glow when hovering over the Sign In button */
+        div[data-testid="stFormSubmitButton"] button {
+            transition: box-shadow 0.2s ease;
+        }
+        div[data-testid="stFormSubmitButton"] button:hover {
+            box-shadow: 0 0 22px rgba(244, 63, 94, 0.45) !important;
+        }
         /* Two identical shake keyframes so alternating between them replays on every failed attempt */
         @keyframes shakeA {
             0%, 100% { transform: translateX(0); }
@@ -203,7 +220,9 @@ def render_login_screen() -> None:
             if not email.strip() or not password:
                 ok, msg = False, "Login failed: You must provide either an email and a password"
             else:
-                ok, msg = db.login(email.strip(), password)
+                # Show a clean loading spinner while Supabase verifies the credentials
+                with st.spinner("Verifying credentials..."):
+                    ok, msg = db.login(email.strip(), password)
 
             if ok:
                 st.session_state.pop("fail_count", None)
