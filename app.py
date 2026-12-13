@@ -2,6 +2,7 @@ import base64
 from datetime import date, datetime, timedelta, timezone
 import html
 import io
+import json
 from pathlib import Path
 import pandas as pd
 import streamlit as st
@@ -265,6 +266,7 @@ def inject_app_styles(current_page: str = "Dashboard") -> None:
         "Donors & Stock": "pageInDonorsStock",
         "Hospital Requests": "pageInHospitalRequests",
         "Audit Log": "pageInAuditLog",
+        "Analytics": "pageInAnalytics",
         "Profile": "pageInProfile",
     }
     page_anim = anim_map.get(current_page, "pageInDashboard")
@@ -275,6 +277,7 @@ def inject_app_styles(current_page: str = "Dashboard") -> None:
         @keyframes pageInDonorsStock {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
         @keyframes pageInHospitalRequests {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
         @keyframes pageInAuditLog {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
+        @keyframes pageInAnalytics {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
         @keyframes pageInProfile {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
         [data-testid="stMainBlockContainer"], .block-container {{
             animation: {page_anim} 0.24s cubic-bezier(0.22, 1, 0.36, 1);
@@ -329,10 +332,11 @@ def inject_app_styles(current_page: str = "Dashboard") -> None:
             height: 100% !important;
             display: flex !important;
             flex-direction: column !important;
+            gap: 0.45rem !important;
         }
         section[data-testid="stSidebar"] div[data-testid="stElementContainer"]:has(.sb-spacer) {
             flex: 1 1 auto !important;
-            min-height: 16px !important;
+            min-height: 6px !important;
         }
         section[data-testid="stSidebar"]:hover {
             width: 256px !important;
@@ -415,8 +419,9 @@ def inject_app_styles(current_page: str = "Dashboard") -> None:
             border: 1px solid transparent;
             color: #A1A1AA;
             border-radius: 9px;
-            padding: 0.52rem 0.78rem;
-            font-size: 0.86rem;
+            padding: 0.42rem 0.78rem;
+            min-height: 0 !important;
+            font-size: 0.85rem;
             transition: all 0.18s ease;
         }
         section[data-testid="stSidebar"] div[data-testid="stButton"] button:hover {
@@ -464,6 +469,10 @@ def inject_app_styles(current_page: str = "Dashboard") -> None:
         div:has(.ico-audit) + div[data-testid="stElementContainer"] button::before {
             -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpolyline points='14 2 14 8 20 8'/%3E%3Cline x1='16' y1='13' x2='8' y2='13'/%3E%3Cline x1='16' y1='17' x2='8' y2='17'/%3E%3C/svg%3E");
             mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpolyline points='14 2 14 8 20 8'/%3E%3Cline x1='16' y1='13' x2='8' y2='13'/%3E%3Cline x1='16' y1='17' x2='8' y2='17'/%3E%3C/svg%3E");
+        }
+        div:has(.ico-analytics) + div[data-testid="stElementContainer"] button::before {
+            -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='18' y1='20' x2='18' y2='10'/%3E%3Cline x1='12' y1='20' x2='12' y2='4'/%3E%3Cline x1='6' y1='20' x2='6' y2='14'/%3E%3C/svg%3E");
+            mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='18' y1='20' x2='18' y2='10'/%3E%3Cline x1='12' y1='20' x2='12' y2='4'/%3E%3Cline x1='6' y1='20' x2='6' y2='14'/%3E%3C/svg%3E");
         }
 
         /* ---- MINIMALIST LUXURY CARDS ---- */
@@ -637,7 +646,7 @@ def render_sidebar() -> None:
         # Brand header with logo + full name "Blood Bank Registry" (nudged upward without shifting nav items)
         st.markdown(
             f"""
-            <div style="display:flex;align-items:center;gap:10px;padding:4px 4px 22px 4px;position:relative;top:-28px;">
+            <div style="display:flex;align-items:center;gap:10px;padding:2px 4px 14px 4px;position:relative;top:-24px;">
                 <img src="data:image/png;base64,{logo_b64}" width="36" />
                 <span style="font-weight:600;font-size:1.05rem;color:#FAFAFA;">Blood Bank Registry</span>
             </div>
@@ -651,6 +660,7 @@ def render_sidebar() -> None:
             ("Donors & Stock", "ico-stock"),
             ("Hospital Requests", "ico-req"),
             ("Audit Log", "ico-audit"),
+            ("Analytics", "ico-analytics"),
         ]
         for page_name, ico_cls in nav_items:
             st.markdown(f'<span class="nav-ico {ico_cls}"></span>', unsafe_allow_html=True)
@@ -1101,40 +1111,433 @@ def render_donors_and_stock() -> None:
         )
 
 
+def _compute_stock_heatmap() -> dict[str, dict[str, int]]:
+    """Return Available non-expired unit counts keyed by [blood_group][component]."""
+    if not st.session_state.get("dash_loaded"):
+        db.expire_old_units()
+        st.session_state["cached_units"] = db.get_blood_units()
+        st.session_state["cached_requests"] = db.get_requests()
+        st.session_state["dash_loaded"] = True
+
+    today_str = date.today().isoformat()
+    units = st.session_state["cached_units"]
+    grid = {grp: {comp: 0 for comp in db.COMPONENTS} for grp in db.BLOOD_GROUPS}
+    for u in units:
+        if u["status"] == "Available" and u["expires_on"] >= today_str:
+            if u["blood_group"] in grid and u["component"] in grid[u["blood_group"]]:
+                grid[u["blood_group"]][u["component"]] += 1
+    return grid
+
+
 def render_profile() -> None:
-    """Display the dedicated Staff Profile page for the currently logged-in user."""
+    """Display the balanced 2-column Staff Profile card and Live Stock Coverage Heatmap."""
     user_email = st.session_state.get("user_email", "—")
     user_id = st.session_state.get("user_id", "—")
     initial = user_email[0].upper() if user_email else "S"
+    role_lbl = "Admin" if "admin" in user_email.lower() else "Staff"
+    short_id = f"{str(user_id)[:8]}...{str(user_id)[-4:]}" if len(str(user_id)) > 14 else str(user_id)
 
-    st.markdown(
-        """
-        <div class="dash-title">Staff Profile</div>
-        <div class="dash-sub">Authenticated session &amp; account details</div>
-        """,
-        unsafe_allow_html=True,
-    )
+    heatmap_data = _compute_stock_heatmap()
+    if "cached_audit" not in st.session_state:
+        st.session_state["cached_audit"] = db.get_audit_log()
+    my_actions = sum(1 for a in st.session_state["cached_audit"] if str(a.get("staff_id") or "") == str(user_id))
 
-    st.markdown(
-        f"""
-        <div class="profile-detail-card">
-            <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;">
-                <div style="width:46px;height:46px;border-radius:50%;background:#27272A;color:#F43F5E;
-                            display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.2rem;">
-                    {html.escape(initial)}
+    st.markdown('<div class="dash-title">Staff Profile</div>', unsafe_allow_html=True)
+
+    left_col, right_col = st.columns([1, 1.35])
+
+    with left_col:
+        st.markdown(
+            f"""
+            <div style="background:#1F1F23;border:1px solid #2A2A30;border-radius:12px;padding:24px 24px;
+                        height:460px;display:flex;flex-direction:column;justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:14px;padding-bottom:18px;border-bottom:1px solid #27272C;">
+                    <div style="width:46px;height:46px;border-radius:50%;background:#27272A;color:#F43F5E;
+                                border:1px solid rgba(244,63,94,0.35);display:flex;align-items:center;
+                                justify-content:center;font-weight:700;font-size:1.15rem;flex-shrink:0;">
+                        {html.escape(initial)}
+                    </div>
+                    <div style="min-width:0;">
+                        <div style="font-size:1.0rem;font-weight:600;color:#FAFAFA;word-break:break-all;">{html.escape(user_email)}</div>
+                        <div style="font-size:0.78rem;color:#71717A;margin-top:2px;">{html.escape(role_lbl)}</div>
+                    </div>
                 </div>
-                <div>
-                    <div style="font-size:1.05rem;font-weight:600;color:#FAFAFA;">{html.escape(user_email)}</div>
-                    <div style="font-size:0.8rem;color:#71717A;">Authorized Blood Bank Staff</div>
+                <div style="display:flex;flex-direction:column;gap:0;">
+                    <div class="profile-row"><span class="profile-lbl">Email</span><span class="profile-val">{html.escape(user_email)}</span></div>
+                    <div class="profile-row"><span class="profile-lbl">Staff ID</span><span class="profile-val" style="font-family:monospace;">{html.escape(short_id)}</span></div>
+                    <div class="profile-row"><span class="profile-lbl">Access Level</span><span class="profile-val">{html.escape(role_lbl)}</span></div>
+                    <div class="profile-row"><span class="profile-lbl">Actions Logged</span><span class="profile-val" style="color:#06B6D4;font-weight:600;">{my_actions}</span></div>
+                    <div class="profile-row"><span class="profile-lbl">Session Security</span><span class="profile-val" style="color:#10B981;font-weight:600;">Active (RLS Verified)</span></div>
                 </div>
             </div>
-            <div class="profile-row"><span class="profile-lbl">Email</span><span class="profile-val">{html.escape(user_email)}</span></div>
-            <div class="profile-row"><span class="profile-lbl">Staff ID</span><span class="profile-val">{html.escape(str(user_id))}</span></div>
-            <div class="profile-row"><span class="profile-lbl">Access Level</span><span class="profile-val">Authorized Staff</span></div>
-            <div class="profile-row"><span class="profile-lbl">Session Security</span><span class="profile-val" style="color:#34D399;">Active (RLS Verified)</span></div>
-        </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with right_col:
+        hm_json = json.dumps(heatmap_data)
+        groups_json = json.dumps(db.BLOOD_GROUPS)
+        comps_json = json.dumps(db.COMPONENTS)
+
+        components.html(
+            f"""
+            <!DOCTYPE html>
+            <html>
+            <head>
+            <style>
+                * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
+                html, body {{ background: #18181B; color: #E4E4E7; overflow: hidden; }}
+                .card {{ background: #1F1F23; border: 1px solid #2A2A30; border-radius: 12px; padding: 20px 22px;
+                         height: 460px; display: flex; flex-direction: column; justify-content: space-between; }}
+                .hdr {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }}
+                .title {{ font-size: 0.98rem; font-weight: 600; color: #FAFAFA; }}
+                .legend {{ display: flex; gap: 12px; font-size: 0.72rem; color: #A1A1AA; }}
+                .leg-item {{ display: flex; align-items: center; gap: 5px; }}
+                .dot {{ width: 9px; height: 9px; border-radius: 3px; border: 1px solid; }}
+                .grid-hdr, .grid-row {{ display: grid; grid-template-columns: 64px 1fr 1fr 1fr; gap: 10px; align-items: center; }}
+                .grid-hdr {{ font-size: 0.69rem; color: #71717A; text-transform: uppercase; letter-spacing: 0.06em; padding-bottom: 6px; }}
+                .grid-hdr div:not(:first-child) {{ text-align: center; }}
+                .grid-row {{ margin-bottom: 7px; }}
+                .grid-row:last-child {{ margin-bottom: 0; }}
+                .grp-lbl {{ font-size: 0.82rem; font-weight: 600; color: #FAFAFA; padding-left: 2px; }}
+                .cell {{ border-radius: 8px; padding: 9px 0; text-align: center; font-size: 0.84rem; font-weight: 600;
+                         border: 1px solid; transition: transform 0.14s ease, box-shadow 0.14s ease; cursor: default; }}
+                .cell:hover {{ transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.35); }}
+                .c-low {{ background: rgba(244,63,94,0.14); border-color: rgba(244,63,94,0.42); color: #FB7185; }}
+                .c-mid {{ background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.42); color: #FBBF24; }}
+                .c-ok  {{ background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.42); color: #34D399; }}
+                #tt {{ position: fixed; pointer-events: none; z-index: 50; opacity: 0; transform: translate(-50%, -115%);
+                       background: rgba(20,20,23,0.96); border: 1px solid #2A2A32; border-radius: 8px; padding: 6px 10px;
+                       font-size: 0.75rem; white-space: nowrap; transition: opacity 0.1s ease; }}
+                #tt-t {{ font-weight: 600; color: #FAFAFA; }}
+                #tt-s {{ color: #A1A1AA; margin-top: 2px; }}
+            </style>
+            </head>
+            <body>
+                <div id="tt"><div id="tt-t"></div><div id="tt-s"></div></div>
+                <div class="card">
+                    <div class="hdr">
+                        <div class="title">Live Stock Coverage Heatmap</div>
+                        <div class="legend">
+                            <span class="leg-item"><span class="dot" style="background:rgba(244,63,94,0.25);border-color:#F43F5E;"></span>0–3 Low</span>
+                            <span class="leg-item"><span class="dot" style="background:rgba(245,158,11,0.25);border-color:#F59E0B;"></span>4–5 Watch</span>
+                            <span class="leg-item"><span class="dot" style="background:rgba(16,185,129,0.25);border-color:#10B981;"></span>6+ Healthy</span>
+                        </div>
+                    </div>
+                    <div id="hm"></div>
+                </div>
+                <script>
+                    const DATA = {hm_json};
+                    const GROUPS = {groups_json};
+                    const COMPS = {comps_json};
+                    const tt = document.getElementById('tt');
+                    function showTT(e, t, s) {{
+                        document.getElementById('tt-t').textContent = t;
+                        document.getElementById('tt-s').textContent = s;
+                        tt.style.left = e.clientX + 'px';
+                        tt.style.top = e.clientY + 'px';
+                        tt.style.opacity = '1';
+                    }}
+                    function moveTT(e) {{ tt.style.left = e.clientX + 'px'; tt.style.top = e.clientY + 'px'; }}
+                    function hideTT() {{ tt.style.opacity = '0'; }}
+                    const hdr = '<div class="grid-hdr"><div>Group</div>' + COMPS.map(c => '<div>' + c + '</div>').join('') + '</div>';
+                    const rows = GROUPS.map(g => {{
+                        return '<div class="grid-row"><div class="grp-lbl">' + g + '</div>' + COMPS.map(c => {{
+                            const q = DATA[g][c] || 0;
+                            const cls = q < 4 ? 'c-low' : (q <= 5 ? 'c-mid' : 'c-ok');
+                            const lbl = q < 4 ? 'Low Stock' : (q <= 5 ? 'Watch' : 'Healthy');
+                            return `<div class="cell ${{cls}}" onmouseenter="showTT(event,'${{g}} · ${{c}}','${{q}} available bags · ${{lbl}}')" onmousemove="moveTT(event)" onmouseleave="hideTT()">${{q}}</div>`;
+                        }}).join('') + '</div>';
+                    }}).join('');
+                    document.getElementById('hm').innerHTML = hdr + rows;
+                </script>
+            </body>
+            </html>
+            """,
+            height=464,
+            scrolling=False,
+        )
+
+
+def render_analytics() -> None:
+    """Display the dedicated Blood Bank Analytics screen (Donut, Component Bars, Line Trend, Supply vs Demand)."""
+    heatmap_data = _compute_stock_heatmap()
+    units = st.session_state["cached_units"]
+    requests = st.session_state["cached_requests"]
+    today = date.today()
+    today_str = today.isoformat()
+
+    # Status counts across all bags
+    st_counts = {"Available": 0, "Reserved": 0, "Issued": 0, "Expired": 0}
+    comp_counts = {c: 0 for c in db.COMPONENTS}
+    for u in units:
+        st_name = u["status"]
+        if st_name in st_counts:
+            st_counts[st_name] += 1
+        if st_name == "Available" and u["expires_on"] >= today_str and u["component"] in comp_counts:
+            comp_counts[u["component"]] += 1
+
+    status_colors = {"Available": "#10B981", "Reserved": "#06B6D4", "Issued": "#F59E0B", "Expired": "#F43F5E"}
+    status_list = [{"label": k, "count": v, "color": status_colors[k]} for k, v in st_counts.items() if v > 0 or k == "Available"]
+
+    comp_meta = [
+        ("Red Cells", "#F43F5E", "linear-gradient(90deg, #BE123C, #F43F5E)"),
+        ("Plasma", "#06B6D4", "linear-gradient(90deg, #0E7490, #06B6D4)"),
+        ("Platelets", "#F59E0B", "linear-gradient(90deg, #B45309, #F59E0B)"),
+    ]
+    comp_list = [{"label": lbl, "count": comp_counts[lbl], "color": clr, "grad": grd} for lbl, clr, grd in comp_meta]
+
+    # Open hospital demand by component & blood group
+    demand_by_comp = {c: {g: 0 for g in db.BLOOD_GROUPS} for c in db.COMPONENTS}
+    for r in requests:
+        if r["status"] in ("Pending", "Partial", "Reserved"):
+            c, g = r["component"], r["patient_group"]
+            if c in demand_by_comp and g in demand_by_comp[c]:
+                demand_by_comp[c][g] += int(r["quantity"] or 0)
+
+    # 7-day collection trend (last 7 days up to today)
+    day_counts = {}
+    for u in units:
+        d_str = str(u.get("collected_on") or "")[:10]
+        if d_str:
+            day_counts[d_str] = day_counts.get(d_str, 0) + 1
+    trend_list = []
+    for offset in range(6, -1, -1):
+        d_obj = today - timedelta(days=offset)
+        d_iso = d_obj.isoformat()
+        trend_list.append({"day": d_obj.strftime("%b %d"), "short": d_obj.strftime("%d"), "count": day_counts.get(d_iso, 0)})
+
+    st.markdown('<div class="dash-title">Blood Bank Analytics</div>', unsafe_allow_html=True)
+
+    components.html(
+        f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+        <style>
+            * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
+            html, body {{ background: #18181B; color: #E4E4E7; overflow: hidden; }}
+            @keyframes barRise {{ from {{ transform: scaleY(0.15); opacity: 0.35; }} to {{ transform: scaleY(1); opacity: 1; }} }}
+            .top-grid {{ display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }}
+            .card {{ background: #1F1F23; border: 1px solid #2A2A30; border-radius: 12px; padding: 15px 18px; }}
+            .c-hdr {{ display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }}
+            .c-title {{ font-size: 0.90rem; font-weight: 600; color: #FAFAFA; }}
+            .c-sub {{ font-size: 0.72rem; color: #71717A; margin-top: 2px; }}
+            .badge {{ font-size: 0.74rem; font-weight: 600; }}
+            .donut-wrap {{ display: flex; align-items: center; justify-content: space-around; gap: 10px; padding-top: 2px; }}
+            .donut-box {{ position: relative; width: 118px; height: 118px; flex-shrink: 0; }}
+            .donut-center {{ position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }}
+            .dc-val {{ font-size: 1.2rem; font-weight: 700; color: #FAFAFA; }}
+            .dc-lbl {{ font-size: 0.65rem; color: #71717A; }}
+            .donut-seg {{ transition: stroke-width 0.16s ease, opacity 0.16s ease; cursor: pointer; }}
+            .donut-seg:hover {{ stroke-width: 15; }}
+            .leg-list {{ display: flex; flex-direction: column; gap: 5px; min-width: 112px; }}
+            .leg-btn {{ display: flex; justify-content: space-between; align-items: center; background: transparent; border: none; color: #A1A1AA;
+                        font-size: 0.75rem; padding: 3px 6px; border-radius: 6px; cursor: pointer; width: 100%; }}
+            .leg-btn:hover, .leg-btn.act {{ background: #18181B; color: #FAFAFA; }}
+            .leg-dot {{ width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }}
+            .hbar-row {{ padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; transition: all 0.15s ease; margin-bottom: 4px; }}
+            .hbar-row:hover {{ background: rgba(255,255,255,0.04); transform: translateX(2px); }}
+            .hbar-row.act {{ border-color: rgba(244,63,94,0.4); background: rgba(244,63,94,0.06); }}
+            .hbar-top {{ display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 5px; }}
+            .hbar-track {{ width: 100%; height: 11px; border-radius: 6px; background: #18181B; padding: 2px; overflow: hidden; }}
+            .hbar-fill {{ height: 100%; border-radius: 4px; transition: width 0.35s cubic-bezier(0.22,1,0.36,1), filter 0.15s ease; }}
+            .hbar-row:hover .hbar-fill {{ filter: brightness(1.18); }}
+            .pills {{ display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }}
+            .pill {{ background: transparent; border: 1px solid #2A2A32; color: #71717A; font-size: 0.72rem; font-weight: 500;
+                     padding: 3px 10px; border-radius: 999px; cursor: pointer; transition: all 0.15s ease; }}
+            .pill:hover {{ color: #FAFAFA; border-color: #3F3F46; }}
+            .pill.act {{ border-color: #F43F5E; background: rgba(244,63,94,0.14); color: #FB7185; }}
+            .chart-area {{ position: relative; padding-top: 10px; }}
+            .grid-lines {{ position: absolute; left: 0; right: 0; top: 10px; bottom: 26px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }}
+            .gl-row {{ display: flex; align-items: center; gap: 8px; }}
+            .gl-num {{ width: 20px; text-align: right; font-size: 0.65rem; color: #71717A; }}
+            .gl-line {{ flex: 1; border-top: 1px dashed rgba(42,42,48,0.85); }}
+            .bars-grid {{ position: relative; z-index: 2; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px;
+                          align-items: end; height: 175px; padding-left: 28px; border-bottom: 1px solid #2A2A30; }}
+            .bar-col {{ display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 4px 4px 4px;
+                        border-radius: 10px 10px 0 0; cursor: pointer; transition: all 0.16s ease; }}
+            .bar-col:hover {{ background: rgba(255,255,255,0.035); transform: translateY(-2px); }}
+            .bar-col.act {{ background: rgba(255,255,255,0.05); }}
+            .bar-pair {{ display: flex; align-items: flex-end; gap: 7px; height: 140px; }}
+            .bar-wrap {{ display: flex; flex-direction: column; align-items: center; gap: 3px; }}
+            .bar-num {{ font-size: 0.68rem; font-weight: 600; }}
+            .bar-fill {{ width: 20px; border-radius: 5px 5px 0 0; transform-origin: bottom; animation: barRise 0.36s cubic-bezier(0.22,1,0.36,1) backwards;
+                         transition: height 0.3s ease, box-shadow 0.18s ease, transform 0.18s ease; }}
+            .bar-sup {{ background: linear-gradient(180deg, #10B981 0%, #047857 100%); border-top: 1px solid rgba(110,231,183,0.6); }}
+            .bar-dem {{ background: linear-gradient(180deg, #F43F5E 0%, #9F1239 100%); border-top: 1px solid rgba(253,164,175,0.6); }}
+            .bar-col:hover .bar-sup {{ box-shadow: 0 0 16px rgba(16,185,129,0.45); transform: scaleX(1.08); }}
+            .bar-col:hover .bar-dem {{ box-shadow: 0 0 16px rgba(244,63,94,0.48); transform: scaleX(1.08); }}
+            .bar-grp {{ font-size: 0.76rem; font-weight: 600; color: #A1A1AA; padding-bottom: 2px; }}
+            #tt {{ position: fixed; pointer-events: none; z-index: 50; opacity: 0; transform: translate(-50%, -118%);
+                   background: rgba(20,20,23,0.96); border: 1px solid #2A2A32; border-radius: 8px; padding: 6px 10px;
+                   font-size: 0.75rem; white-space: nowrap; transition: opacity 0.1s ease; }}
+            #tt-t {{ font-weight: 600; color: #FAFAFA; }}
+            #tt-s {{ color: #A1A1AA; margin-top: 2px; }}
+        </style>
+        </head>
+        <body>
+            <div id="tt"><div id="tt-t"></div><div id="tt-s"></div></div>
+            <div class="top-grid">
+                <div class="card">
+                    <div class="c-hdr">
+                        <div><div class="c-title">Inventory Status</div><div class="c-sub">Click segment to inspect</div></div>
+                    </div>
+                    <div class="donut-wrap">
+                        <div class="donut-box">
+                            <svg id="donut-svg" viewBox="0 0 120 120" style="width:100%;height:100%;transform:rotate(-90deg);"></svg>
+                            <div class="donut-center"><span id="dc-val" class="dc-val">0</span><span id="dc-lbl" class="dc-lbl">Total Bags</span></div>
+                        </div>
+                        <div id="st-leg" class="leg-list"></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="c-hdr">
+                        <div><div class="c-title">Component Volume</div><div class="c-sub">Click bar to slice below</div></div>
+                        <span id="avail-badge" class="badge" style="color:#10B981;"></span>
+                    </div>
+                    <div id="comp-bars"></div>
+                </div>
+                <div class="card">
+                    <div class="c-hdr">
+                        <div><div class="c-title">7-Day Collection Trend</div><div class="c-sub">Units collected per day</div></div>
+                        <span id="peak-badge" class="badge" style="color:#F43F5E;"></span>
+                    </div>
+                    <svg id="line-svg" viewBox="0 0 320 118" style="width:100%;height:118px;overflow:visible;"></svg>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="c-hdr" style="margin-bottom:6px;">
+                    <div>
+                        <div class="c-title">Supply vs. Open Hospital Demand</div>
+                        <div class="c-sub">Hover any column for surplus/deficit glow · Click to isolate blood group</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                        <div id="comp-pills" class="pills"></div>
+                        <div style="display:flex;gap:10px;font-size:0.72rem;color:#A1A1AA;">
+                            <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#10B981;margin-right:5px;"></span>Supply</span>
+                            <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#F43F5E;margin-right:5px;"></span>Demand</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="chart-area">
+                    <div id="grid-lines" class="grid-lines"></div>
+                    <div id="sd-chart" class="bars-grid"></div>
+                </div>
+            </div>
+
+            <script>
+                const GROUPS = {json.dumps(db.BLOOD_GROUPS)};
+                const COMPS = {json.dumps(db.COMPONENTS)};
+                const HEATMAP = {json.dumps(heatmap_data)};
+                const DEMAND = {json.dumps(demand_by_comp)};
+                const STATUS = {json.dumps(status_list)};
+                const COMP_SHARE = {json.dumps(comp_list)};
+                const TREND = {json.dumps(trend_list)};
+
+                let selGroup = null;
+                let selComp = 'All';
+                let lockSt = null;
+                const tt = document.getElementById('tt');
+
+                function showTT(e, t, s) {{
+                    document.getElementById('tt-t').textContent = t;
+                    document.getElementById('tt-s').textContent = s;
+                    tt.style.left = e.clientX + 'px';
+                    tt.style.top = e.clientY + 'px';
+                    tt.style.opacity = '1';
+                }}
+                function moveTT(e) {{ tt.style.left = e.clientX + 'px'; tt.style.top = e.clientY + 'px'; }}
+                function hideTT() {{ tt.style.opacity = '0'; }}
+                function toggleGrp(g) {{ selGroup = (selGroup === g ? null : g); renderAll(); }}
+                function setComp(c) {{ selComp = c; renderAll(); }}
+
+                function renderDonut() {{
+                    const total = STATUS.reduce((s, d) => s + d.count, 0) || 1;
+                    const r = 44, circ = 2 * Math.PI * r;
+                    let off = 0;
+                    document.getElementById('donut-svg').innerHTML = STATUS.map(d => {{
+                        const len = (d.count / total) * circ;
+                        const dim = lockSt && lockSt !== d.label;
+                        const pct = Math.round((d.count / total) * 100);
+                        const seg = `<circle cx="60" cy="60" r="${{r}}" fill="none" stroke="${{d.color}}" stroke-width="${{lockSt === d.label ? 15 : 12}}" opacity="${{dim ? 0.25 : 1}}" stroke-dasharray="${{len}} ${{circ - len}}" stroke-dashoffset="${{-off}}" class="donut-seg" onmouseenter="showTT(event,'${{d.label}}','${{d.count}} of ${{total}} bags (${{pct}}%)');document.getElementById('dc-val').textContent='${{d.count}}';document.getElementById('dc-lbl').textContent='${{d.label}}';" onmousemove="moveTT(event)" onmouseleave="hideTT();syncCenter(${{total}});" onclick="lockSt=(lockSt==='${{d.label}}'?null:'${{d.label}}');renderDonut();" />`;
+                        off += len;
+                        return seg;
+                    }}).join('');
+                    syncCenter(total);
+                    document.getElementById('st-leg').innerHTML = STATUS.map(d => `<button class="leg-btn ${{lockSt === d.label ? 'act' : ''}}" onclick="lockSt=(lockSt==='${{d.label}}'?null:'${{d.label}}');renderDonut();"><span><span class="leg-dot" style="background:${{d.color}}"></span>${{d.label}}</span><b style="color:#FAFAFA;">${{d.count}}</b></button>`).join('');
+                }}
+
+                function syncCenter(total) {{
+                    if (lockSt) {{
+                        const f = STATUS.find(s => s.label === lockSt);
+                        if (f) {{ document.getElementById('dc-val').textContent = f.count; document.getElementById('dc-lbl').textContent = f.label; return; }}
+                    }}
+                    document.getElementById('dc-val').textContent = total;
+                    document.getElementById('dc-lbl').textContent = 'Total Bags';
+                }}
+
+                function renderCompBars() {{
+                    const availTotal = COMP_SHARE.reduce((s, c) => s + c.count, 0);
+                    document.getElementById('avail-badge').textContent = availTotal + ' Avail';
+                    const maxC = Math.max(...COMP_SHARE.map(c => c.count), 1);
+                    document.getElementById('comp-bars').innerHTML = COMP_SHARE.map(c => {{
+                        const pct = availTotal ? Math.round((c.count / availTotal) * 100) : 0;
+                        const w = Math.round((c.count / maxC) * 100);
+                        const act = selComp === c.label;
+                        const dim = selComp !== 'All' && !act;
+                        return `<div class="hbar-row ${{act ? 'act' : ''}}" style="opacity:${{dim ? 0.38 : 1}};" onclick="setComp('${{act ? 'All' : c.label}}')" onmouseenter="showTT(event,'${{c.label}}','${{c.count}} available (${{pct}}% of stock)')" onmousemove="moveTT(event)" onmouseleave="hideTT()"><div class="hbar-top"><span>${{c.label}}</span><span style="color:${{c.color}};font-weight:600;">${{c.count}} <span style="color:#71717A;font-weight:400;">(${{pct}}%)</span></span></div><div class="hbar-track"><div class="hbar-fill" style="width:${{w}}%;background:${{c.grad}};"></div></div></div>`;
+                    }}).join('');
+                }}
+
+                function renderLine() {{
+                    const maxC = Math.max(...TREND.map(d => d.count), 5);
+                    const peak = Math.max(...TREND.map(d => d.count));
+                    document.getElementById('peak-badge').textContent = 'Peak ' + peak + '/day';
+                    const w = 320, h = 114, pL = 14, pR = 14, pT = 12, pB = 22, pw = w - pL - pR, ph = h - pT - pB;
+                    const pts = TREND.map((d, i) => ({{ ...d, x: pL + (i / (TREND.length - 1)) * pw, y: pT + ph - (d.count / maxC) * ph }}));
+                    const lPath = pts.map((p, i) => (i === 0 ? 'M ' : 'L ') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
+                    const aPath = lPath + ` L ${{pts[pts.length-1].x.toFixed(1)}} ${{pT+ph}} L ${{pts[0].x.toFixed(1)}} ${{pT+ph}} Z`;
+                    document.getElementById('line-svg').innerHTML = `
+                        <defs><linearGradient id="laGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F43F5E" stop-opacity="0.34"/><stop offset="100%" stop-color="#F43F5E" stop-opacity="0"/></linearGradient></defs>
+                        <line x1="${{pL}}" y1="${{pT+ph}}" x2="${{w-pR}}" y2="${{pT+ph}}" stroke="#2A2A30" stroke-width="1"/>
+                        <path d="${{aPath}}" fill="url(#laGrad)"/>
+                        <path d="${{lPath}}" fill="none" stroke="#F43F5E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        ${{pts.map(p => `<g style="cursor:pointer;" onmouseenter="showTT(event,'${{p.day}}','${{p.count}} units collected')" onmousemove="moveTT(event)" onmouseleave="hideTT()"><circle cx="${{p.x}}" cy="${{p.y}}" r="10" fill="transparent"/><circle cx="${{p.x}}" cy="${{p.y}}" r="4" fill="#18181B" stroke="#F43F5E" stroke-width="2"/><text x="${{p.x}}" y="${{h-4}}" text-anchor="middle" fill="#71717A" font-size="10">${{p.short}}</text></g>`).join('')}}
+                    `;
+                }}
+
+                function renderBars() {{
+                    document.getElementById('comp-pills').innerHTML = ['All', ...COMPS].map(c => `<button class="pill ${{selComp === c ? 'act' : ''}}" onclick="setComp('${{c}}')">${{c}}</button>`).join('');
+                    const rows = GROUPS.map(g => {{
+                        const sup = selComp === 'All' ? Object.values(HEATMAP[g]).reduce((a, b) => a + b, 0) : (HEATMAP[g][selComp] || 0);
+                        const dem = selComp === 'All' ? COMPS.reduce((s, c) => s + (DEMAND[c][g] || 0), 0) : (DEMAND[selComp][g] || 0);
+                        return {{ g, sup, dem }};
+                    }});
+                    const maxV = Math.max(4, ...rows.map(r => Math.max(r.sup, r.dem)));
+                    const step = Math.ceil(maxV / 3);
+                    const topT = step * 3;
+                    document.getElementById('grid-lines').innerHTML = [topT, step*2, step, 0].map(v => `<div class="gl-row"><span class="gl-num">${{v}}</span><div class="gl-line"></div></div>`).join('');
+                    document.getElementById('sd-chart').innerHTML = rows.map((r, i) => {{
+                        const sH = r.sup === 0 ? 3 : Math.max(8, Math.round((r.sup / topT) * 116));
+                        const dH = r.dem === 0 ? 3 : Math.max(8, Math.round((r.dem / topT) * 116));
+                        const dim = selGroup && selGroup !== r.g;
+                        const act = selGroup === r.g;
+                        const net = r.sup - r.dem;
+                        const gap = net >= 0 ? '+' + net + ' surplus' : net + ' deficit';
+                        return `<div class="bar-col ${{act ? 'act' : ''}}" style="opacity:${{dim ? 0.28 : 1}};" onclick="toggleGrp('${{r.g}}')" onmouseenter="showTT(event,'${{r.g}} (${{selComp}})','Supply: ${{r.sup}} · Demand: ${{r.dem}} (${{gap}})')" onmousemove="moveTT(event)" onmouseleave="hideTT()"><div class="bar-pair"><div class="bar-wrap"><span class="bar-num" style="color:#34D399;">${{r.sup}}</span><div class="bar-fill bar-sup" style="height:${{sH}}px;animation-delay:${{i*28}}ms;"></div></div><div class="bar-wrap"><span class="bar-num" style="color:#FB7185;">${{r.dem}}</span><div class="bar-fill bar-dem" style="height:${{dH}}px;animation-delay:${{i*28+35}}ms;"></div></div></div><div class="bar-grp" style="color:${{act ? '#F43F5E' : '#A1A1AA'}};">${{r.g}}</div></div>`;
+                    }}).join('');
+                }}
+
+                function renderAll() {{ renderDonut(); renderCompBars(); renderLine(); renderBars(); }}
+                renderAll();
+            </script>
+        </body>
+        </html>
         """,
-        unsafe_allow_html=True,
+        height=540,
+        scrolling=False,
     )
 
     st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
@@ -1484,6 +1887,8 @@ else:
         render_hospital_requests()
     elif page == "Audit Log":
         render_audit_log()
+    elif page == "Analytics":
+        render_analytics()
     elif page == "Profile":
         render_profile()
 
