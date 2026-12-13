@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 124" width="600" height="110" fill="none">
+  <defs>
+    <!-- Soft Anime Neon Glow -->
+    <filter id="bakketsuGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="3.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <radialGradient id="auraBg" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#EC4899" stop-opacity="0.34" />
+      <stop offset="55%" stop-color="#F43F5E" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#F43F5E" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="pillBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#19161D" />
+      <stop offset="100%" stop-color="#111015" />
+    </linearGradient>
+
+    <linearGradient id="flamePink" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#BE123C" />
+      <stop offset="45%" stop-color="#F43F5E" />
+      <stop offset="80%" stop-color="#F472B6" />
+      <stop offset="100%" stop-color="#FDF2F8" />
+    </linearGradient>
+
+    <linearGradient id="hotCore" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F43F5E" />
+      <stop offset="50%" stop-color="#FBCFE8" />
+      <stop offset="100%" stop-color="#EC4899" />
+    </linearGradient>
+
+    <style>
+      @keyframes flameFlickerA {
+        0%, 100% { opacity: 0.72; transform: translateY(0px) scaleY(1); }
+        50%      { opacity: 1;    transform: translateY(-2.5px) scaleY(1.06); }
+      }
+      @keyframes flameFlickerB {
+        0%, 100% { opacity: 0.95; transform: translateY(-1px) scaleY(1.04); }
+        50%      { opacity: 0.65; transform: translateY(1.5px) scaleY(0.95); }
+      }
+      @keyframes bloodSweep {
+        0%   { stroke-dashoffset: 440; opacity: 0.5; }
+        50%  { opacity: 1; }
+        100% { stroke-dashoffset: 0; opacity: 0.5; }
+      }
+      @keyframes bloodSweepRev {
+        0%   { stroke-dashoffset: 0; opacity: 1; }
+        50%  { opacity: 0.45; }
+        100% { stroke-dashoffset: -440; opacity: 1; }
+      }
+      @keyframes moteFloat {
+        0%   { opacity: 0; transform: translateY(6px) scale(0.6); }
+        40%  { opacity: 1; }
+        100% { opacity: 0; transform: translateY(-12px) scale(1.15); }
+      }
+      .fl-a { transform-origin: center; animation: flameFlickerA 2.2s ease-in-out infinite; }
+      .fl-b { transform-origin: center; animation: flameFlickerB 1.8s ease-in-out infinite; }
+      .vine-top { stroke-dasharray: 150 290; animation: bloodSweep 3.0s linear infinite; }
+      .vine-bot { stroke-dasharray: 130 310; animation: bloodSweepRev 2.7s linear infinite; }
+      .m1 { animation: moteFloat 2.4s ease-out infinite; }
+      .m2 { animation: moteFloat 2.9s ease-out 0.7s infinite; }
+      .m3 { animation: moteFloat 2.1s ease-out 1.2s infinite; }
+      .m4 { animation: moteFloat 2.6s ease-out 0.4s infinite; }
+      .m5 { animation: moteFloat 2.3s ease-out 1.5s infinite; }
+    </style>
+  </defs>
+
+  <!-- Bakketsu Ambient Aura -->
+  <ellipse cx="340" cy="62" rx="260" ry="48" fill="url(#auraBg)" />
+
+  <!-- Organic Anime Blood-Flame Tongues Licking Behind & Around the Pill -->
+  <g filter="url(#bakketsuGlow)">
+    <!-- Left-side exploding blood flame cluster -->
+    <path class="fl-a"
+          d="M 155 64 C 132 58, 114 42, 120 26 C 128 38, 140 38, 148 28 C 146 42, 158 48, 174 42 C 166 54, 172 62, 185 66 Z"
+          fill="url(#flamePink)" fill-opacity="0.82" />
+    <path class="fl-b"
+          d="M 150 68 C 126 76, 118 92, 134 102 C 134 88, 146 84, 158 92 C 154 80, 166 74, 178 78 Z"
+          fill="#EC4899" fill-opacity="0.72" />
+
+    <!-- Right-side exploding blood flame cluster -->
+    <path class="fl-b"
+          d="M 525 60 C 548 52, 566 36, 558 20 C 550 32, 538 34, 530 24 C 532 38, 520 46, 504 40 C 512 52, 506 60, 494 64 Z"
+          fill="url(#flamePink)" fill-opacity="0.82" />
+    <path class="fl-a"
+          d="M 528 66 C 554 74, 562 90, 546 102 C 544 88, 534 84, 522 92 C 526 80, 514 74, 500 78 Z"
+          fill="#F43F5E" fill-opacity="0.74" />
+
+    <!-- Top & bottom razor-like flame crests -->
+    <path class="fl-a"
+          d="M 248 38 C 258 22, 272 18, 280 28 C 288 14, 304 14, 310 26 C 318 20, 328 24, 332 36 Z"
+          fill="#F472B6" fill-opacity="0.58" />
+    <path class="fl-b"
+          d="M 382 86 C 392 102, 408 106, 416 94 C 424 106, 440 102, 446 90 C 436 86, 424 82, 408 86 Z"
+          fill="#F43F5E" fill-opacity="0.55" />
+  </g>
+
+  <!-- Minimalist Dark Obsidian Link Pill -->
+  <rect x="160" y="37" width="360" height="50" rx="25" fill="url(#pillFill)" stroke="#F472B6" stroke-opacity="0.65" stroke-width="1.5" />
+
+  <!-- Thorny Blood-Vine Energy Wrapping Across & Around the Pill -->
+  <g filter="url(#bakketsuGlow)">
+    <path d="M 105 64 C 138 36, 185 26, 232 38 C 266 46, 286 22, 336 30 C 386 38, 424 18, 472 36 C 514 50, 548 34, 576 58"
+          stroke="#EC4899" stroke-opacity="0.28" stroke-width="1.6" stroke-linecap="round" />
+    <path class="vine-top"
+          d="M 105 64 C 138 36, 185 26, 232 38 C 266 46, 286 22, 336 30 C 386 38, 424 18, 472 36 C 514 50, 548 34, 576 58"
+          stroke="url(#hotCore)" stroke-width="2.4" stroke-linecap="round" />
+
+    <path d="M 574 60 C 542 90, 492 100, 444 86 C 406 76, 384 100, 334 92 C 286 84, 248 102, 198 86 C 158 74, 128 88, 102 64"
+          stroke="#F43F5E" stroke-opacity="0.26" stroke-width="1.6" stroke-linecap="round" />
+    <path class="vine-bot"
+          d="M 574 60 C 542 90, 492 100, 444 86 C 406 76, 384 100, 334 92 C 286 84, 248 102, 198 86 C 158 74, 128 88, 102 64"
+          stroke="#F43F5E" stroke-width="2.3" stroke-linecap="round" />
+
+    <!-- Sharp Demon Slayer Thorn Spurs -->
+    <path d="M 184 36 L 174 22 L 190 32" fill="#FBCFE8" />
+    <path d="M 496 88 L 508 102 L 490 92" fill="#F472B6" />
+    <path d="M 358 30 L 366 17 L 368 31" fill="#FBCFE8" />
+  </g>
+
+  <!-- Floating Pink-Crimson Flame Sparks -->
+  <circle class="m1" cx="136" cy="48" r="2.4" fill="#FBCFE8" />
+  <circle class="m2" cx="542" cy="46" r="2.6" fill="#F472B6" />
+  <circle class="m3" cx="235" cy="24" r="2.1" fill="#F43F5E" />
+  <circle class="m4" cx="445" cy="96" r="2.2" fill="#FBCFE8" />
+  <circle class="m5" cx="315" cy="98" r="1.9" fill="#F472B6" />
+
+  <!-- Centered URL -->
+  <text x="340" y="67" text-anchor="middle" fill="#FAFAFA"
+        font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="15" font-weight="600" letter-spacing="0.3">
+    blood-bank-registry.streamlit.app
+  </text>
+</svg>

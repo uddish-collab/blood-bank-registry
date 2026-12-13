@@ -14,6 +14,12 @@
 
 ---
 
+<div align="center">
+  <a href="https://blood-bank-registry.streamlit.app">
+    <img src="assets/nezuko_link.svg" alt="Live Prototype — blood-bank-registry.streamlit.app" width="600" />
+  </a>
+</div>
+
 ## Overview
 
 Hospital blood banks operate under unforgiving biological timelines and life-critical demand. Manual spreadsheets and disconnected logs fail under pressure, leading to expired units, double-booked stock during emergencies, and untraceable handoffs.
