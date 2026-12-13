@@ -1,7 +1,9 @@
 import base64
 from datetime import date
 import html
+import io
 from pathlib import Path
+import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 import db
@@ -402,6 +404,44 @@ def inject_app_styles() -> None:
         .kpi-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
         .kpi-val { font-size: 2rem; font-weight: 600; color: #FAFAFA; letter-spacing: -0.5px; line-height: 1.1; }
 
+        /* Smooth transitions across all buttons, inputs, dropdowns, and dialogs */
+        @keyframes dialogPop {
+            from { opacity: 0; transform: scale(0.97) translateY(6px); }
+            to   { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        div[data-testid="stDialog"],
+        div[data-baseweb="modal"],
+        div[data-baseweb="modal"] > div:first-child {
+            background-color: rgba(0, 0, 0, 0.92) !important;
+            backdrop-filter: blur(8px) !important;
+            overflow: hidden !important;
+        }
+        div[role="dialog"] {
+            margin-top: 7vh !important;
+            background-color: #18181B !important;
+            border: 1px solid #2A2A30 !important;
+            border-radius: 14px !important;
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.9) !important;
+            animation: dialogPop 0.2s ease-out !important;
+        }
+        div[data-baseweb="popover"], ul[role="listbox"] {
+            background-color: #1F1F23 !important;
+            border: 1px solid #2A2A30 !important;
+            border-radius: 10px !important;
+            animation: dialogPop 0.15s ease-out !important;
+        }
+        li[role="option"] {
+            transition: background-color 0.15s ease !important;
+        }
+        li[role="option"]:hover {
+            background-color: #27272A !important;
+        }
+        div[data-testid="stButton"] button,
+        div[data-testid="stDownloadButton"] button,
+        div[data-baseweb="select"] > div {
+            transition: all 0.2s ease !important;
+        }
+
         /* Profile page card */
         .profile-detail-card {
             background: #1F1F23;
@@ -473,6 +513,137 @@ def render_sidebar() -> None:
             st.rerun()
 
 
+def render_table_card(
+    title: str,
+    headers: list[str],
+    body_html: str,
+    empty_msg: str,
+    search_id: str | None = None,
+    search_placeholder: str = "Search...",
+    card_height: int = 402,
+) -> None:
+    """Shared minimalist transparent table card with optional 0ms live keystroke search."""
+    th_html = "".join(f"<th>{html.escape(h)}</th>" for h in headers)
+    tbody = body_html or f'<tr><td colspan="{len(headers)}" style="color:#71717A;">{html.escape(empty_msg)}</td></tr>'
+
+    search_html = (
+        f'<input id="{search_id}" class="search" type="text" autocomplete="off" '
+        f'placeholder="{html.escape(search_placeholder)}" oninput="filterRows()" />'
+        if search_id else ""
+    )
+    js_html = (
+        f"""<script>
+        function filterRows() {{
+          const q = document.getElementById('{search_id}').value.trim().toLowerCase();
+          const rows = document.getElementById('tb').rows;
+          for (let i = 0; i < rows.length; i++) {{
+            const txt = rows[i].innerText.toLowerCase();
+            rows[i].style.display = (!q || txt.includes(q)) ? '' : 'none';
+          }}
+        }}
+        </script>"""
+        if search_id else ""
+    )
+
+    components.html(
+        f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+        <style>
+          * {{ box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }}
+          html, body {{ margin: 0; padding: 1px; background: #18181B; color: #FAFAFA; overflow: hidden; }}
+          .card {{
+            background: #18181B;
+            border: 1px solid #2A2A30;
+            border-radius: 12px;
+            padding: 16px 20px;
+            height: {card_height}px;
+            display: flex;
+            flex-direction: column;
+          }}
+          .head {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            min-height: 36px;
+          }}
+          .title {{ font-size: 0.92rem; font-weight: 600; color: #FAFAFA; }}
+          .search {{
+            width: 36px;
+            height: 36px;
+            background-color: transparent;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%23E4E4E7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7.5'/%3E%3Cline x1='21' y1='21' x2='16.5' y2='16.5'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: center center;
+            border: 1px solid #2E2E35;
+            border-radius: 8px;
+            color: #FAFAFA;
+            font-size: 0.82rem;
+            padding: 0;
+            outline: none;
+            cursor: pointer;
+            transition: width 0.22s ease, border-color 0.2s ease;
+          }}
+          .search::placeholder {{ color: transparent; }}
+          .search:focus, .search:not(:placeholder-shown) {{
+            width: 215px;
+            background-position: 11px center;
+            padding: 0 10px 0 34px;
+            border-color: rgba(244, 63, 94, 0.55);
+            cursor: text;
+          }}
+          .search:focus::placeholder {{ color: #71717A; }}
+          .search:-webkit-autofill {{
+            -webkit-box-shadow: 0 0 0 100px #18181B inset !important;
+            -webkit-text-fill-color: #FAFAFA !important;
+          }}
+          .scroll {{
+            flex: 1;
+            overflow-y: auto;
+            border: 1px solid #2A2A30;
+            border-radius: 6px;
+          }}
+          .scroll::-webkit-scrollbar {{ width: 5px; }}
+          .scroll::-webkit-scrollbar-track {{ background: transparent; }}
+          .scroll::-webkit-scrollbar-thumb {{ background: #3F3F46; border-radius: 999px; }}
+          .scroll::-webkit-scrollbar-thumb:hover {{ background: #F43F5E; }}
+          table {{ width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.85rem; }}
+          th {{
+            text-align: left; color: #71717A; font-weight: 500; padding: 9px 12px;
+            border-bottom: 1px solid #2A2A30; font-size: 0.72rem;
+            text-transform: uppercase; letter-spacing: 0.5px; background: transparent;
+          }}
+          td {{ padding: 10px 12px; border-bottom: 1px solid #26262C; color: #D4D4D8; }}
+          tr:last-child td {{ border-bottom: none; }}
+          .st-low {{ color: #FB7185; font-weight: 500; }}
+          .st-ok  {{ color: #34D399; font-weight: 500; }}
+          .st-amb {{ color: #FBBF24; font-weight: 500; }}
+          .st-cyn {{ color: #22D3EE; font-weight: 500; }}
+        </style>
+        </head>
+        <body>
+          <div class="card">
+            <div class="head">
+              <div class="title">{html.escape(title)}</div>
+              {search_html}
+            </div>
+            <div class="scroll">
+              <table>
+                <thead><tr>{th_html}</tr></thead>
+                <tbody id="tb">{tbody}</tbody>
+              </table>
+            </div>
+          </div>
+          {js_html}
+        </body>
+        </html>
+        """,
+        height=card_height + 4,
+    )
+
+
 def render_dashboard() -> None:
     """Display the minimalist luxury Blood Bank Overview dashboard."""
     # Run expiry cleanup + initial Supabase fetch ONCE per session so filtering/clicks are instant (<10ms)
@@ -539,7 +710,6 @@ def render_dashboard() -> None:
     left_col, right_col = st.columns([1.35, 1])
 
     with left_col:
-        # Build all 24 rows once; JavaScript filters & resets them live on every keystroke (0ms)
         rows_html = []
         for grp in db.BLOOD_GROUPS:
             for comp in db.COMPONENTS:
@@ -550,112 +720,13 @@ def render_dashboard() -> None:
                     f"<tr><td><b>{html.escape(grp)}</b></td><td>{html.escape(comp)}</td>"
                     f"<td>{qty}</td><td class='{status_cls}'>{status_txt}</td></tr>"
                 )
-        body_html = "".join(rows_html)
-
-        components.html(
-            f"""
-            <!DOCTYPE html>
-            <html>
-            <head>
-            <style>
-              * {{ box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }}
-              html, body {{ margin: 0; padding: 1px; background: #18181B; color: #FAFAFA; overflow: hidden; }}
-              .card {{
-                background: #18181B;
-                border: 1px solid #2A2A30;
-                border-radius: 12px;
-                padding: 16px 20px;
-                height: 402px;
-                display: flex;
-                flex-direction: column;
-              }}
-              .head {{
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                margin-bottom: 12px;
-                min-height: 36px;
-              }}
-              .title {{ font-size: 0.92rem; font-weight: 600; color: #FAFAFA; }}
-              .search {{
-                width: 36px;
-                height: 36px;
-                background-color: transparent;
-                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%23E4E4E7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7.5'/%3E%3Cline x1='21' y1='21' x2='16.5' y2='16.5'/%3E%3C/svg%3E");
-                background-repeat: no-repeat;
-                background-position: center center;
-                border: 1px solid #2E2E35;
-                border-radius: 8px;
-                color: #FAFAFA;
-                font-size: 0.82rem;
-                padding: 0;
-                outline: none;
-                cursor: pointer;
-                transition: width 0.22s ease, border-color 0.2s ease;
-              }}
-              .search::placeholder {{ color: transparent; }}
-              .search:focus, .search:not(:placeholder-shown) {{
-                width: 215px;
-                background-position: 11px center;
-                padding: 0 10px 0 34px;
-                border-color: rgba(244, 63, 94, 0.55);
-                cursor: text;
-              }}
-              .search:focus::placeholder {{ color: #71717A; }}
-              /* Prevent Chrome autofill from ever turning the search bar white */
-              .search:-webkit-autofill {{
-                -webkit-box-shadow: 0 0 0 100px #18181B inset !important;
-                -webkit-text-fill-color: #FAFAFA !important;
-              }}
-              .scroll {{
-                flex: 1;
-                overflow-y: auto;
-                border: 1px solid #2A2A30;
-                border-radius: 6px;
-              }}
-              .scroll::-webkit-scrollbar {{ width: 5px; }}
-              .scroll::-webkit-scrollbar-track {{ background: transparent; }}
-              .scroll::-webkit-scrollbar-thumb {{ background: #3F3F46; border-radius: 999px; }}
-              .scroll::-webkit-scrollbar-thumb:hover {{ background: #F43F5E; }}
-              table {{ width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.85rem; }}
-              th {{
-                text-align: left; color: #71717A; font-weight: 500; padding: 9px 12px;
-                border-bottom: 1px solid #2A2A30; font-size: 0.72rem;
-                text-transform: uppercase; letter-spacing: 0.5px; background: transparent;
-              }}
-              td {{ padding: 10px 12px; border-bottom: 1px solid #26262C; color: #D4D4D8; }}
-              tr:last-child td {{ border-bottom: none; }}
-              .st-low {{ color: #FB7185; font-weight: 500; }}
-              .st-ok  {{ color: #34D399; font-weight: 500; }}
-            </style>
-            </head>
-            <body>
-              <div class="card">
-                <div class="head">
-                  <div class="title">Blood Stock</div>
-                  <input id="q" class="search" type="text" autocomplete="off" placeholder="Search group or component..." oninput="filterRows()" />
-                </div>
-                <div class="scroll">
-                  <table>
-                    <thead><tr><th>Blood Group</th><th>Component</th><th>Units</th><th>Status</th></tr></thead>
-                    <tbody id="tb">{body_html}</tbody>
-                  </table>
-                </div>
-              </div>
-              <script>
-                function filterRows() {{
-                  const q = document.getElementById('q').value.trim().toLowerCase();
-                  const rows = document.getElementById('tb').rows;
-                  for (let i = 0; i < rows.length; i++) {{
-                    const txt = rows[i].innerText.toLowerCase();
-                    rows[i].style.display = (!q || txt.includes(q)) ? '' : 'none';
-                  }}
-                }}
-              </script>
-            </body>
-            </html>
-            """,
-            height=406,
+        render_table_card(
+            title="Blood Stock",
+            headers=["Blood Group", "Component", "Units", "Status"],
+            body_html="".join(rows_html),
+            empty_msg="No blood stock found.",
+            search_id="q_stock",
+            search_placeholder="Search group or component...",
         )
 
     with right_col:
@@ -668,68 +739,142 @@ def render_dashboard() -> None:
                 f"<tr><td>#{u['id']}</td><td><b>{html.escape(u['blood_group'])}</b></td>"
                 f"<td>{html.escape(u['component'])}</td><td class='{day_cls}'>{day_label}</td></tr>"
             )
-        exp_body = "".join(exp_rows) if exp_rows else '<tr><td colspan="4" style="color:#71717A;">No units near expiry right now.</td></tr>'
+        render_table_card(
+            title="Urgent Expiry Schedule",
+            headers=["Unit", "Group", "Component", "Expires In"],
+            body_html="".join(exp_rows),
+            empty_msg="No units near expiry right now.",
+        )
 
-        components.html(
-            f"""
-            <!DOCTYPE html>
-            <html>
-            <head>
-            <style>
-              * {{ box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }}
-              html, body {{ margin: 0; padding: 1px; background: #18181B; color: #FAFAFA; overflow: hidden; }}
-              .card {{
-                background: #18181B;
-                border: 1px solid #2A2A30;
-                border-radius: 12px;
-                padding: 16px 20px;
-                height: 402px;
-                display: flex;
-                flex-direction: column;
-              }}
-              .head {{
-                display: flex;
-                align-items: center;
-                margin-bottom: 12px;
-                min-height: 36px;
-              }}
-              .title {{ font-size: 0.92rem; font-weight: 600; color: #FAFAFA; }}
-              .scroll {{
-                flex: 1;
-                overflow-y: auto;
-                border: 1px solid #2A2A30;
-                border-radius: 6px;
-              }}
-              .scroll::-webkit-scrollbar {{ width: 5px; }}
-              .scroll::-webkit-scrollbar-track {{ background: transparent; }}
-              .scroll::-webkit-scrollbar-thumb {{ background: #3F3F46; border-radius: 999px; }}
-              .scroll::-webkit-scrollbar-thumb:hover {{ background: #F43F5E; }}
-              table {{ width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.85rem; }}
-              th {{
-                text-align: left; color: #71717A; font-weight: 500; padding: 9px 12px;
-                border-bottom: 1px solid #2A2A30; font-size: 0.72rem;
-                text-transform: uppercase; letter-spacing: 0.5px; background: transparent;
-              }}
-              td {{ padding: 10px 12px; border-bottom: 1px solid #26262C; color: #D4D4D8; }}
-              tr:last-child td {{ border-bottom: none; }}
-              .st-low {{ color: #FB7185; font-weight: 500; }}
-              .st-amb {{ color: #FBBF24; font-weight: 500; }}
-            </style>
-            </head>
-            <body>
-              <div class="card">
-                <div class="head"><div class="title">Urgent Expiry Schedule</div></div>
-                <div class="scroll">
-                  <table>
-                    <thead><tr><th>Unit</th><th>Group</th><th>Component</th><th>Expires In</th></tr></thead>
-                    <tbody>{exp_body}</tbody>
-                  </table>
-                </div>
-              </div>
-            </body>
-            </html>
-            """,
-            height=406,
+
+# ============================================================
+# DONORS & STOCK PAGE (PHASE 3, STEP 3)
+# ============================================================
+
+@st.dialog("Register New Donor")
+def donor_dialog() -> None:
+    """Popup modal to register a new blood donor."""
+    with st.form("register_donor_form", border=False):
+        name = st.text_input("Full Name", placeholder="Aarav Sharma")
+        phone = st.text_input("Phone Number", placeholder="9876543210")
+        blood_group = st.selectbox("Blood Group", db.BLOOD_GROUPS)
+        consent = st.checkbox("Donor consent signed")
+        submitted = st.form_submit_button("Save Donor", type="primary", use_container_width=True)
+
+    if submitted:
+        if not name.strip() or not phone.strip():
+            st.error("Please enter both name and phone number.")
+            return
+        db.add_donor(name, phone, blood_group, consent)
+        st.session_state.pop("cached_donors", None)
+        st.session_state["dash_loaded"] = False
+        st.rerun()
+
+
+@st.dialog("Log Donation & Create Blood Unit")
+def donation_dialog(donors: list[dict]) -> None:
+    """Popup modal to record a donation and automatically create a blood unit."""
+    if not donors:
+        st.warning("Register a donor first before logging a donation.")
+        return
+
+    options = {f"#{d['id']} — {d['name']} ({d['blood_group']})": d["id"] for d in donors}
+    with st.form("log_donation_form", border=False):
+        selected_label = st.selectbox("Select Donor", list(options.keys()))
+        component = st.selectbox("Component", db.COMPONENTS)
+        submitted = st.form_submit_button("Create Blood Unit", type="primary", use_container_width=True)
+
+    if submitted:
+        ok, msg = db.add_donation_and_unit(options[selected_label], component)
+        if ok:
+            st.session_state["dash_loaded"] = False
+            st.rerun()
+        else:
+            st.error(msg)
+
+
+def render_donors_and_stock() -> None:
+    """Display the Donors & Stock workspace with popup forms and Excel export."""
+    if "cached_donors" not in st.session_state:
+        st.session_state["cached_donors"] = db.get_donors()
+    if not st.session_state.get("dash_loaded"):
+        db.expire_old_units()
+        st.session_state["cached_units"] = db.get_blood_units()
+        st.session_state["cached_requests"] = db.get_requests()
+        st.session_state["dash_loaded"] = True
+
+    donors = st.session_state["cached_donors"]
+    units = st.session_state["cached_units"]
+
+    hdr_col, b1_col, b2_col, b3_col = st.columns([2.6, 1.1, 1.1, 1.1])
+    with hdr_col:
+        st.markdown('<div class="dash-title" style="margin-bottom:0;">Donors &amp; Stock</div>', unsafe_allow_html=True)
+    with b1_col:
+        if st.button("+ Register Donor", type="primary", use_container_width=True):
+            donor_dialog()
+    with b2_col:
+        if st.button("+ Log Donation", type="primary", use_container_width=True):
+            donation_dialog(donors)
+    with b3_col:
+        excel_buf = io.BytesIO()
+        df_export = pd.DataFrame(units) if units else pd.DataFrame(
+            columns=["id", "donation_id", "blood_group", "component", "collected_on", "expires_on", "status", "request_id"]
+        )
+        df_export.to_excel(excel_buf, index=False, engine="openpyxl")
+        st.download_button(
+            "Download Excel",
+            data=excel_buf.getvalue(),
+            file_name=f"blood_stock_{date.today().isoformat()}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+        )
+
+    st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+
+    left_col, right_col = st.columns([1, 1.25])
+
+    with left_col:
+        donor_rows = []
+        for d in donors:
+            c_cls = "st-ok" if d["consent"] else "st-low"
+            c_txt = "Signed" if d["consent"] else "Missing"
+            donor_rows.append(
+                f"<tr><td>#{d['id']}</td><td>{html.escape(d['name'])}</td>"
+                f"<td>{html.escape(d['phone'])}</td><td><b>{html.escape(d['blood_group'])}</b></td>"
+                f"<td class='{c_cls}'>{c_txt}</td></tr>"
+            )
+        render_table_card(
+            title="Registered Donors",
+            headers=["ID", "Name", "Phone", "Group", "Consent"],
+            body_html="".join(donor_rows),
+            empty_msg="No donors registered yet.",
+            search_id="q_donors",
+            search_placeholder="Search name, phone, or group...",
+            card_height=505,
+        )
+
+    with right_col:
+        unit_rows = []
+        for u in units:
+            st_cls = {
+                "Available": "st-ok",
+                "Reserved": "st-cyn",
+                "Issued": "st-amb",
+                "Expired": "st-low",
+            }.get(u["status"], "")
+            unit_rows.append(
+                f"<tr><td>#{u['id']}</td><td><b>{html.escape(u['blood_group'])}</b></td>"
+                f"<td>{html.escape(u['component'])}</td><td>{html.escape(u['expires_on'])}</td>"
+                f"<td class='{st_cls}'>{html.escape(u['status'])}</td></tr>"
+            )
+        render_table_card(
+            title="Blood Units Inventory",
+            headers=["Unit", "Group", "Component", "Expires On", "Status"],
+            body_html="".join(unit_rows),
+            empty_msg="No blood units in inventory yet.",
+            search_id="q_units",
+            search_placeholder="Search unit, group, or status...",
+            card_height=505,
         )
 
 
@@ -801,6 +946,8 @@ else:
     page = st.session_state.get("page", "Dashboard")
     if page == "Dashboard":
         render_dashboard()
+    elif page == "Donors & Stock":
+        render_donors_and_stock()
     elif page == "Profile":
         render_profile()
     else:
