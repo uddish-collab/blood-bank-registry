@@ -623,14 +623,7 @@ def inject_app_styles(current_page: str = "Dashboard") -> None:
             filter: drop-shadow(0 0 4px rgba(244, 63, 94, 0.8));
         }
 
-        /* Profile page card */
-        .profile-detail-card {
-            background: #1F1F23;
-            border: 1px solid #2A2A30;
-            border-radius: 14px;
-            padding: 26px 28px;
-            max-width: 540px;
-        }
+        /* Profile page card rows */
         .profile-row {
             display: flex;
             justify-content: space-between;
@@ -1391,7 +1384,6 @@ def render_analytics() -> None:
             .card {{ background: #1F1F23; border: 1px solid #2A2A30; border-radius: 12px; padding: 15px 18px; }}
             .c-hdr {{ display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }}
             .c-title {{ font-size: 0.90rem; font-weight: 600; color: #FAFAFA; }}
-            .c-sub {{ font-size: 0.72rem; color: #71717A; margin-top: 2px; }}
             .badge {{ font-size: 0.74rem; font-weight: 600; }}
             .donut-wrap {{ display: flex; align-items: center; justify-content: space-around; gap: 10px; padding-top: 2px; }}
             .donut-box {{ position: relative; width: 118px; height: 118px; flex-shrink: 0; }}

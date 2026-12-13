@@ -117,55 +117,6 @@ def get_blood_units() -> list[dict]:
     return res.data
 
 
-def get_expiring_soon() -> list[dict]:
-    """Return Available bags expiring within 2 days (Platelets) or 7 days (others)."""
-    today = date.today()
-    units = get_blood_units()
-    expiring = []
-
-    for unit in units:
-        # Only warn about bags that are still sitting on the shelf as Available
-        if unit["status"] != "Available":
-            continue
-
-        # Convert the 'YYYY-MM-DD' string from the database back into a Python date
-        exp_date = date.fromisoformat(unit["expires_on"])
-        days_left = (exp_date - today).days
-
-        # Platelets expire in 5 days total, so we warn 2 days ahead; others 7 days ahead
-        limit = 2 if unit["component"] == "Platelets" else 7
-        if 0 <= days_left <= limit:
-            unit["days_left"] = days_left
-            expiring.append(unit)
-
-    return expiring
-
-
-def get_low_stock(threshold: int = 4) -> list[dict]:
-    """Return (blood_group, component) pairs that have fewer than 4 Available bags."""
-    today = date.today().isoformat()
-    units = get_blood_units()
-
-    # Count only bags that are Available and have not expired yet
-    counts = {}
-    for u in units:
-        if u["status"] == "Available" and u["expires_on"] >= today:
-            key = (u["blood_group"], u["component"])
-            # counts.get(key, 0) returns 0 the first time we see a pair, then adds 1
-            counts[key] = counts.get(key, 0) + 1
-
-    # Loop through all 24 possible combinations (8 blood groups x 3 components)
-    # so even pairs with 0 bags show up as low stock
-    low = []
-    for group in BLOOD_GROUPS:
-        for comp in COMPONENTS:
-            qty = counts.get((group, comp), 0)
-            if qty < threshold:
-                low.append({"blood_group": group, "component": comp, "available": qty})
-
-    return low
-
-
 def get_donors() -> list[dict]:
     """Return all registered donors, newest first."""
     client = get_client()
