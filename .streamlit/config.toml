@@ -1,6 +1,7 @@
+# Global Streamlit dark-luxury theme configuration
 [theme]
 base = "dark"
-primaryColor = "#F43F5E"
-backgroundColor = "#18181B"
-secondaryBackgroundColor = "#27272A"
-textColor = "#FAFAFA"
+primaryColor = "#F43F5E"              # Crimson accent for primary buttons & active focus
+backgroundColor = "#18181B"           # Main matte dark background
+secondaryBackgroundColor = "#27272A"  # Sidebar & secondary input surfaces
+textColor = "#FAFAFA"                 # High-contrast off-white text

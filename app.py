@@ -297,6 +297,7 @@ def inject_app_styles(current_page: str = "Dashboard") -> None:
     st.markdown(
         """
         <style>
+        /* Note: `!important` overrides Streamlit's built-in default styles so our dark theme stays locked in. */
         /* Hide Streamlit's top header, toolbar, footer & input hints */
         header[data-testid="stHeader"], [data-testid="stToolbar"], div[data-testid="InputInstructions"] {
             display: none !important;
@@ -722,6 +723,7 @@ def render_table_card(
         )
         pills_html = f'<div class="pills">{btns}</div>'
 
+    # Build optional search input + client-side JS so filtering runs in 0ms without Streamlit reruns
     search_html = (
         f'<input id="{search_id}" class="search" type="text" autocomplete="off" '
         f'placeholder="{html.escape(search_placeholder)}" oninput="filterRows()" />'
@@ -930,6 +932,7 @@ def render_dashboard() -> None:
     # Row 2: Two clean panels — Blood Stock table (left) & Urgent Expiry Schedule (right)
     left_col, right_col = st.columns([1.35, 1])
 
+    # Keep the animation <style> in its own block because global CSS hides any container with :has(style)
     with left_col:
         rows_html = []
         for grp in db.BLOOD_GROUPS:
@@ -982,6 +985,7 @@ def render_heartbeat_toast(session_key: str) -> None:
     """Render a floating top-center ECG heartbeat toast when a feedback message is queued."""
     if session_key in st.session_state:
         msg = html.escape(st.session_state.pop(session_key))
+        # Alternate animation names (hbToastA / hbToastB) so consecutive actions always replay the toast
         tick = st.session_state.get("toast_tick", 0) + 1
         st.session_state["toast_tick"] = tick
         anim = "hbToastA" if tick % 2 == 1 else "hbToastB"
@@ -1087,6 +1091,7 @@ def render_donors_and_stock() -> None:
 
     left_col, right_col = st.columns([1, 1.25])
 
+    # Keep the animation <style> in its own block because global CSS hides any container with :has(style)
     with left_col:
         donor_rows = []
         for d in donors:
@@ -1152,6 +1157,7 @@ def _compute_stock_heatmap() -> dict[str, dict[str, int]]:
         st.session_state["cached_requests"] = db.get_requests()
         st.session_state["dash_loaded"] = True
 
+    # Build an 8x3 lookup matrix of Available, non-expired bags (used by both Profile heatmap & Analytics)
     today_str = date.today().isoformat()
     units = st.session_state["cached_units"]
     grid = {grp: {comp: 0 for comp in db.COMPONENTS} for grp in db.BLOOD_GROUPS}
@@ -1179,6 +1185,7 @@ def render_profile() -> None:
 
     left_col, right_col = st.columns([1, 1.35])
 
+    # Keep the animation <style> in its own block because global CSS hides any container with :has(style)
     with left_col:
         st.markdown(
             """
@@ -1329,7 +1336,7 @@ def render_analytics() -> None:
     today = date.today()
     today_str = today.isoformat()
 
-    # Status counts across all bags
+    # Compute Supply vs. Open Demand & 7-Day Collection Trend in Python, then pass JSON to the client-side SVG/HTML charts
     st_counts = {"Available": 0, "Reserved": 0, "Issued": 0, "Expired": 0}
     comp_counts = {c: 0 for c in db.COMPONENTS}
     for u in units:
@@ -1659,6 +1666,7 @@ def render_hospital_requests() -> None:
     # Left: Requests Queue table | Right: Fulfill Request + Compatible Stock Ready
     left_col, right_col = st.columns([1.55, 1])
 
+    # Keep the animation <style> in its own block because global CSS hides any container with :has(style)
     with left_col:
         req_rows = []
         for r in requests:
@@ -1741,6 +1749,7 @@ def render_hospital_requests() -> None:
 
                 b1, b2, b3 = st.columns(3)
                 with b1:
+                    # Calls Postgres reserve_units() RPC (atomic FEFO + FOR UPDATE SKIP LOCKED)
                     if st.button("Auto-Reserve", type="primary", use_container_width=True, disabled=(chosen["status"] == "Reserved")):
                         count = db.reserve_for_request(chosen["id"])
                         if count > 0:
@@ -1823,6 +1832,7 @@ def format_audit_entry(entry: dict, staff_map: dict[str, str]) -> tuple[str, str
     }
     label, cls, cat, detail_txt = mapping.get(action, (action, "", "all", str(d) if d else "—"))
 
+    # Resolve staff UUID to email via staff_map (populated on login/restore_session)
     staff_id = entry.get("staff_id")
     if staff_id and staff_id in staff_map:
         staff_label = staff_map[staff_id]

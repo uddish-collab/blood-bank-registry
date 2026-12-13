@@ -1,4 +1,5 @@
-streamlit
-supabase
-pandas
-openpyxl
+# Python packages required to run the Blood Bank Registry app
+streamlit   # Web UI framework (dashboard, sidebar, forms, tables)
+supabase    # Official client for Supabase Auth, Postgres queries, and RPC calls
+pandas      # Tabular data formatting for Excel exports
+openpyxl    # Engine used by pandas to generate .xlsx files
