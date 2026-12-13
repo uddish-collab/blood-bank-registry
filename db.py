@@ -66,6 +66,22 @@ def logout() -> None:
         st.session_state.pop(key, None)
 
 
+def restore_session(refresh_token: str) -> bool:
+    """Restore a logged-in session from a saved browser cookie after page reload (F5)."""
+    try:
+        client = get_client()
+        response = client.auth.refresh_session(refresh_token)
+        if response and response.session and response.user:
+            st.session_state["access_token"] = response.session.access_token
+            st.session_state["refresh_token"] = response.session.refresh_token
+            st.session_state["user_email"] = response.user.email
+            st.session_state["user_id"] = response.user.id
+            return True
+    except Exception:
+        pass
+    return False
+
+
 # ============================================================
 # STEP 3: READ & ALERT FUNCTIONS
 # ============================================================
