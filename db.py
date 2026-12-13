@@ -141,8 +141,8 @@ def get_expiring_soon() -> list[dict]:
     return expiring
 
 
-def get_low_stock(threshold: int = 5) -> list[dict]:
-    """Return (blood_group, component) pairs that have fewer than 5 Available bags."""
+def get_low_stock(threshold: int = 4) -> list[dict]:
+    """Return (blood_group, component) pairs that have fewer than 4 Available bags."""
     today = date.today().isoformat()
     units = get_blood_units()
 

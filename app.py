@@ -787,7 +787,7 @@ def render_dashboard() -> None:
     expiring.sort(key=lambda x: (x["days_left"], x["id"]))
 
     low_stock_count = sum(
-        1 for grp in db.BLOOD_GROUPS for comp in db.COMPONENTS if counts.get((grp, comp), 0) < 5
+        1 for grp in db.BLOOD_GROUPS for comp in db.COMPONENTS if counts.get((grp, comp), 0) < 4
     )
 
     # Page header (clean title only, no Refresh button)
@@ -823,8 +823,8 @@ def render_dashboard() -> None:
         for grp in db.BLOOD_GROUPS:
             for comp in db.COMPONENTS:
                 qty = counts.get((grp, comp), 0)
-                status_cls = "st-low" if qty < 5 else "st-ok"
-                status_txt = "Low Stock" if qty < 5 else "Healthy"
+                status_cls = "st-low" if qty < 4 else "st-ok"
+                status_txt = "Low Stock" if qty < 4 else "Healthy"
                 rows_html.append(
                     f"<tr><td><b>{html.escape(grp)}</b></td><td>{html.escape(comp)}</td>"
                     f"<td>{qty}</td><td class='{status_cls}'>{status_txt}</td></tr>"
