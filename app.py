@@ -258,8 +258,31 @@ def render_login_screen() -> None:
 # DASHBOARD & AUTHENTICATED APP (PHASE 3, STEP 2)
 # ============================================================
 
-def inject_app_styles() -> None:
-    """Apply the minimalist luxury dark theme and auto-hide hover sidebar."""
+def inject_app_styles(current_page: str = "Dashboard") -> None:
+    """Apply the minimalist luxury dark theme, auto-hide hover sidebar, and smooth page transitions."""
+    anim_map = {
+        "Dashboard": "pageInDashboard",
+        "Donors & Stock": "pageInDonorsStock",
+        "Hospital Requests": "pageInHospitalRequests",
+        "Audit Log": "pageInAuditLog",
+        "Profile": "pageInProfile",
+    }
+    page_anim = anim_map.get(current_page, "pageInDashboard")
+    st.markdown(
+        f"""
+        <style>
+        @keyframes pageInDashboard {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
+        @keyframes pageInDonorsStock {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
+        @keyframes pageInHospitalRequests {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
+        @keyframes pageInAuditLog {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
+        @keyframes pageInProfile {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
+        [data-testid="stMainBlockContainer"], .block-container {{
+            animation: {page_anim} 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
     st.markdown(
         """
         <style>
@@ -295,10 +318,21 @@ def inject_app_styles() -> None:
             transition: width 0.24s ease, min-width 0.24s ease, max-width 0.24s ease !important;
             overflow: hidden !important;
         }
-        /* Remove sidebar inner scrollbar completely */
+        /* Remove sidebar inner scrollbar completely & pin bottom profile card via flex */
         [data-testid="stSidebarContent"] {
             overflow: hidden !important;
             height: 100vh !important;
+        }
+        section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"],
+        section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] > div,
+        section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+            height: 100% !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        section[data-testid="stSidebar"] div[data-testid="stElementContainer"]:has(.sb-spacer) {
+            flex: 1 1 auto !important;
+            min-height: 16px !important;
         }
         section[data-testid="stSidebar"]:hover {
             width: 256px !important;
@@ -355,27 +389,64 @@ def inject_app_styles() -> None:
             box-shadow: 0 4px 14px rgba(244, 63, 94, 0.12) !important;
         }
 
-        /* Sidebar navigation buttons */
+        /* Sidebar navigation buttons + minimal SVG icon support */
         section[data-testid="stSidebar"] div[data-testid="stButton"] button {
             width: 100%;
             justify-content: flex-start;
+            gap: 10px;
             background: transparent;
             border: 1px solid transparent;
             color: #A1A1AA;
-            border-radius: 8px;
-            padding: 0.5rem 0.75rem;
-            font-size: 0.88rem;
+            border-radius: 9px;
+            padding: 0.52rem 0.78rem;
+            font-size: 0.86rem;
             transition: all 0.18s ease;
         }
         section[data-testid="stSidebar"] div[data-testid="stButton"] button:hover {
-            background: #27272A;
+            background: #222228;
             color: #FAFAFA;
         }
         section[data-testid="stSidebar"] div[data-testid="stButton"] button[kind="primary"] {
-            background: #27272A !important;
+            background: linear-gradient(90deg, rgba(244, 63, 94, 0.14) 0%, rgba(244, 63, 94, 0.03) 100%) !important;
+            border: 1px solid rgba(244, 63, 94, 0.24) !important;
+            box-shadow: inset 3px 0 0 #F43F5E !important;
             color: #FAFAFA !important;
-            border-left: 2px solid #F43F5E !important;
             font-weight: 600 !important;
+        }
+        div:has(.nav-ico) + div[data-testid="stElementContainer"] button::before {
+            content: "";
+            display: inline-block;
+            width: 15px;
+            height: 15px;
+            flex-shrink: 0;
+            background-color: currentColor;
+            -webkit-mask-size: contain;
+            mask-size: contain;
+            -webkit-mask-repeat: no-repeat;
+            mask-repeat: no-repeat;
+            -webkit-mask-position: center;
+            mask-position: center;
+            opacity: 0.85;
+        }
+        div:has(.nav-ico) + div[data-testid="stElementContainer"] button[kind="primary"]::before {
+            background-color: #F43F5E;
+            opacity: 1;
+        }
+        div:has(.ico-dash) + div[data-testid="stElementContainer"] button::before {
+            -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E");
+            mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E");
+        }
+        div:has(.ico-stock) + div[data-testid="stElementContainer"] button::before {
+            -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z'/%3E%3C/svg%3E");
+            mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z'/%3E%3C/svg%3E");
+        }
+        div:has(.ico-req) + div[data-testid="stElementContainer"] button::before {
+            -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-4l-3 9L9 3l-3 9H2'/%3E%3C/svg%3E");
+            mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-4l-3 9L9 3l-3 9H2'/%3E%3C/svg%3E");
+        }
+        div:has(.ico-audit) + div[data-testid="stElementContainer"] button::before {
+            -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpolyline points='14 2 14 8 20 8'/%3E%3Cline x1='16' y1='13' x2='8' y2='13'/%3E%3Cline x1='16' y1='17' x2='8' y2='17'/%3E%3C/svg%3E");
+            mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpolyline points='14 2 14 8 20 8'/%3E%3Cline x1='16' y1='13' x2='8' y2='13'/%3E%3Cline x1='16' y1='17' x2='8' y2='17'/%3E%3C/svg%3E");
         }
 
         /* ---- MINIMALIST LUXURY CARDS ---- */
@@ -557,8 +628,15 @@ def render_sidebar() -> None:
             unsafe_allow_html=True,
         )
 
-        # Navigation menu items
-        for page_name in ["Dashboard", "Donors & Stock", "Hospital Requests", "Audit Log"]:
+        # Navigation menu items with minimal SVG icons
+        nav_items = [
+            ("Dashboard", "ico-dash"),
+            ("Donors & Stock", "ico-stock"),
+            ("Hospital Requests", "ico-req"),
+            ("Audit Log", "ico-audit"),
+        ]
+        for page_name, ico_cls in nav_items:
+            st.markdown(f'<span class="nav-ico {ico_cls}"></span>', unsafe_allow_html=True)
             btn_type = "primary" if current_page == page_name else "secondary"
             if st.button(page_name, key=f"nav_{page_name}", type=btn_type, use_container_width=True):
                 if page_name == "Audit Log":
@@ -567,8 +645,8 @@ def render_sidebar() -> None:
                 st.session_state["page"] = page_name
                 st.rerun()
 
-        # Spacer to push the profile card and Log Out to the bottom without causing a sidebar scrollbar
-        st.markdown("<div style='height: 75px;'></div>", unsafe_allow_html=True)
+        # Flex spacer pins the profile card and Log Out cleanly to the bottom on any viewport
+        st.markdown('<span class="sb-spacer"></span>', unsafe_allow_html=True)
         st.markdown("<hr style='border:none;border-top:1px solid #222227;margin:6px 0 10px 0;'/>", unsafe_allow_html=True)
 
         # Marker so CSS styles ONLY the Profile Card button below as a sleek luxury card
@@ -1366,10 +1444,10 @@ elif "user_email" not in st.session_state:
 if "user_email" not in st.session_state:
     render_login_screen()
 else:
-    inject_app_styles()
+    page = st.session_state.get("page", "Dashboard")
+    inject_app_styles(page)
     render_sidebar()
 
-    page = st.session_state.get("page", "Dashboard")
     if page == "Dashboard":
         render_dashboard()
     elif page == "Donors & Stock":
