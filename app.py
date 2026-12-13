@@ -208,51 +208,55 @@ def render_login_screen() -> None:
         unsafe_allow_html=True,
     )
 
-    # Use 3 columns to place the login block neatly in the center of the screen
-    _, center, _ = st.columns([1.2, 1.1, 1.2])
-    with center:
-        # Render our centered logo, title, and subtitle
-        st.markdown(
-            f"""
-            <div class="login-header">
-                <img class="login-logo" src="data:image/png;base64,{logo_b64}" width="120" />
-                <div class="login-title">Blood Bank Registry</div>
-                <div class="login-sub">Sign in with your authorized credentials</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    # Wrap login UI in st.empty() so it clears cleanly before st.rerun() with zero duplicate flash
+    login_shell = st.empty()
+    with login_shell.container():
+        # Use 3 columns to place the login block neatly in the center of the screen
+        _, center, _ = st.columns([1.2, 1.1, 1.2])
+        with center:
+            # Render our centered logo, title, and subtitle
+            st.markdown(
+                f"""
+                <div class="login-header">
+                    <img class="login-logo" src="data:image/png;base64,{logo_b64}" width="120" />
+                    <div class="login-title">Blood Bank Registry</div>
+                    <div class="login-sub">Sign in with your authorized credentials</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
-        # Borderless st.form guarantees Email and Password are sent together when submitted
-        with st.form("login_form", border=False):
-            email = st.text_input("Email", placeholder="admin@bloodbank.com")
-            password = st.text_input("Password", type="password", placeholder="Enter your password")
-            submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
+            # Borderless st.form guarantees Email and Password are sent together when submitted
+            with st.form("login_form", border=False):
+                email = st.text_input("Email", placeholder="admin@bloodbank.com")
+                password = st.text_input("Password", type="password", placeholder="Enter your password")
+                submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
 
-        # Verify credentials through db.login() when Sign In is clicked
-        if submitted:
-            # Fail instantly if boxes are empty instead of waiting on a network call
-            if not email.strip() or not password:
-                ok, msg = False, "Login failed: You must provide either an email and a password"
-            else:
-                # Show a clean loading spinner while Supabase verifies the credentials
-                with st.spinner("Verifying credentials..."):
-                    ok, msg = db.login(email.strip(), password)
+            # Verify credentials through db.login() when Sign In is clicked
+            if submitted:
+                # Fail instantly if boxes are empty instead of waiting on a network call
+                if not email.strip() or not password:
+                    ok, msg = False, "Login failed: You must provide either an email and a password"
+                else:
+                    # Show a clean loading spinner while Supabase verifies the credentials
+                    with st.spinner("Verifying credentials..."):
+                        ok, msg = db.login(email.strip(), password)
 
-            if ok:
-                st.session_state.pop("fail_count", None)
-                st.session_state["sync_cookie"] = True  # Save cookie once the Dashboard renders
-                st.rerun()  # Reload page so the logged-in view appears immediately
-            else:
-                # Increment fail counter and alternate shakeA / shakeB so CSS replays every time
-                count = st.session_state.get("fail_count", 0) + 1
-                st.session_state["fail_count"] = count
-                anim = "shakeA" if count % 2 == 1 else "shakeB"
-                st.markdown(
-                    f"<style>div[data-testid='stForm'] {{ animation: {anim} 0.18s linear; }}</style>",
-                    unsafe_allow_html=True,
-                )
-                st.error(msg)
+                if ok:
+                    st.session_state.pop("fail_count", None)
+                    st.session_state["sync_cookie"] = True  # Save cookie once the Dashboard renders
+                    login_shell.empty()
+                    st.rerun()  # Reload page so the logged-in view appears immediately
+                else:
+                    # Increment fail counter and alternate shakeA / shakeB so CSS replays every time
+                    count = st.session_state.get("fail_count", 0) + 1
+                    st.session_state["fail_count"] = count
+                    anim = "shakeA" if count % 2 == 1 else "shakeB"
+                    st.markdown(
+                        f"<style>div[data-testid='stForm'] {{ animation: {anim} 0.18s linear; }}</style>",
+                        unsafe_allow_html=True,
+                    )
+                    st.error(msg)
 
 
 # ============================================================
@@ -1142,16 +1146,33 @@ def render_profile() -> None:
         st.session_state["cached_audit"] = db.get_audit_log()
     my_actions = sum(1 for a in st.session_state["cached_audit"] if str(a.get("staff_id") or "") == str(user_id))
 
-    st.markdown('<div class="dash-title">Staff Profile</div>', unsafe_allow_html=True)
+    st.markdown('<div class="dash-title">Profile</div>', unsafe_allow_html=True)
 
     left_col, right_col = st.columns([1, 1.35])
 
     with left_col:
         st.markdown(
+            """
+            <style>
+            @keyframes profileEcgSweep {
+                0%   { stroke-dashoffset: 340; opacity: 0.45; }
+                45%  { opacity: 1; }
+                100% { stroke-dashoffset: 0; opacity: 0.45; }
+            }
+            .profile-ecg-line {
+                stroke-dasharray: 90 250;
+                animation: profileEcgSweep 2.6s linear infinite;
+                filter: drop-shadow(0 0 6px rgba(244, 63, 94, 0.55));
+            }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(
             f"""
             <div style="background:#1F1F23;border:1px solid #2A2A30;border-radius:12px;padding:24px 24px;
                         height:460px;display:flex;flex-direction:column;justify-content:space-between;">
-                <div style="display:flex;align-items:center;gap:14px;padding-bottom:18px;border-bottom:1px solid #27272C;">
+                <div style="display:flex;align-items:center;gap:14px;padding-bottom:16px;border-bottom:1px solid #27272C;">
                     <div style="width:46px;height:46px;border-radius:50%;background:#27272A;color:#F43F5E;
                                 border:1px solid rgba(244,63,94,0.35);display:flex;align-items:center;
                                 justify-content:center;font-weight:700;font-size:1.15rem;flex-shrink:0;">
@@ -1160,6 +1181,18 @@ def render_profile() -> None:
                     <div style="min-width:0;">
                         <div style="font-size:1.0rem;font-weight:600;color:#FAFAFA;word-break:break-all;">{html.escape(user_email)}</div>
                         <div style="font-size:0.78rem;color:#71717A;margin-top:2px;">{html.escape(role_lbl)}</div>
+                    </div>
+                </div>
+                <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 0;">
+                    <svg viewBox="0 0 320 44" style="width:100%;height:42px;overflow:visible;">
+                        <path d="M 0 24 L 82 24 L 94 24 L 104 16 L 112 24 L 124 24 L 132 34 L 144 4 L 156 38 L 164 24 L 176 24 L 186 18 L 196 24 L 320 24"
+                              fill="none" stroke="rgba(244, 63, 94, 0.16)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                        <path class="profile-ecg-line"
+                              d="M 0 24 L 82 24 L 94 24 L 104 16 L 112 24 L 124 24 L 132 34 L 144 4 L 156 38 L 164 24 L 176 24 L 186 18 L 196 24 L 320 24"
+                              fill="none" stroke="#F43F5E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <div style="font-size:0.76rem;color:#71717A;font-style:italic;letter-spacing:0.01em;margin-top:6px;text-align:center;">
+                        &ldquo;Every unit tracked is a heartbeat kept alive.&rdquo;
                     </div>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:0;">
@@ -1381,7 +1414,7 @@ def render_analytics() -> None:
             <div class="top-grid">
                 <div class="card">
                     <div class="c-hdr">
-                        <div><div class="c-title">Inventory Status</div><div class="c-sub">Click segment to inspect</div></div>
+                        <div class="c-title">Inventory Status</div>
                     </div>
                     <div class="donut-wrap">
                         <div class="donut-box">
@@ -1393,14 +1426,14 @@ def render_analytics() -> None:
                 </div>
                 <div class="card">
                     <div class="c-hdr">
-                        <div><div class="c-title">Component Volume</div><div class="c-sub">Click bar to slice below</div></div>
+                        <div class="c-title">Component Volume</div>
                         <span id="avail-badge" class="badge" style="color:#10B981;"></span>
                     </div>
                     <div id="comp-bars"></div>
                 </div>
                 <div class="card">
                     <div class="c-hdr">
-                        <div><div class="c-title">7-Day Collection Trend</div><div class="c-sub">Units collected per day</div></div>
+                        <div class="c-title">7-Day Collection Trend</div>
                         <span id="peak-badge" class="badge" style="color:#F43F5E;"></span>
                     </div>
                     <svg id="line-svg" viewBox="0 0 320 118" style="width:100%;height:118px;overflow:visible;"></svg>
@@ -1409,10 +1442,7 @@ def render_analytics() -> None:
 
             <div class="card">
                 <div class="c-hdr" style="margin-bottom:6px;">
-                    <div>
-                        <div class="c-title">Supply vs. Open Hospital Demand</div>
-                        <div class="c-sub">Hover any column for surplus/deficit glow · Click to isolate blood group</div>
-                    </div>
+                    <div class="c-title">Supply vs. Open Hospital Demand</div>
                     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
                         <div id="comp-pills" class="pills"></div>
                         <div style="display:flex;gap:10px;font-size:0.72rem;color:#A1A1AA;">
@@ -1480,7 +1510,7 @@ def render_analytics() -> None:
 
                 function renderCompBars() {{
                     const availTotal = COMP_SHARE.reduce((s, c) => s + c.count, 0);
-                    document.getElementById('avail-badge').textContent = availTotal + ' Avail';
+                    document.getElementById('avail-badge').textContent = availTotal + ' Available';
                     const maxC = Math.max(...COMP_SHARE.map(c => c.count), 1);
                     document.getElementById('comp-bars').innerHTML = COMP_SHARE.map(c => {{
                         const pct = availTotal ? Math.round((c.count / availTotal) * 100) : 0;
