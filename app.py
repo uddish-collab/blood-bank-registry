@@ -617,12 +617,12 @@ def render_sidebar() -> None:
     initial = user_email[0].upper() if user_email else "S"
 
     with st.sidebar:
-        # Brand header with logo + full name "Blood Bank Registry"
+        # Brand header with logo + full name "Blood Bank Registry" (nudged upward without shifting nav items)
         st.markdown(
             f"""
-            <div style="display:flex;align-items:center;gap:10px;padding:4px 4px 22px 4px;">
-                <img src="data:image/png;base64,{logo_b64}" width="30" />
-                <span style="font-weight:600;font-size:0.95rem;color:#FAFAFA;">Blood Bank Registry</span>
+            <div style="display:flex;align-items:center;gap:10px;padding:4px 4px 22px 4px;position:relative;top:-28px;">
+                <img src="data:image/png;base64,{logo_b64}" width="36" />
+                <span style="font-weight:600;font-size:1.05rem;color:#FAFAFA;">Blood Bank Registry</span>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1033,8 +1033,9 @@ def render_donors_and_stock() -> None:
         for d in donors:
             c_cls = "st-ok" if d["consent"] else "st-low"
             c_txt = "Signed" if d["consent"] else "Missing"
+            c_cat = "signed" if d["consent"] else "missing"
             donor_rows.append(
-                f"<tr><td>#{d['id']}</td><td>{html.escape(d['name'])}</td>"
+                f"<tr data-cat='{c_cat}'><td>#{d['id']}</td><td>{html.escape(d['name'])}</td>"
                 f"<td>{html.escape(d['phone'])}</td><td><b>{html.escape(d['blood_group'])}</b></td>"
                 f"<td class='{c_cls}'>{c_txt}</td></tr>"
             )
@@ -1045,7 +1046,8 @@ def render_donors_and_stock() -> None:
             empty_msg="No donors registered yet.",
             search_id="q_donors",
             search_placeholder="Search name, phone, or group...",
-            card_height=430,
+            card_height=500,
+            filter_pills=[("All", "all"), ("Signed", "signed"), ("Missing", "missing")],
         )
 
     with right_col:
@@ -1057,8 +1059,9 @@ def render_donors_and_stock() -> None:
                 "Issued": "st-amb",
                 "Expired": "st-low",
             }.get(u["status"], "")
+            st_cat = u["status"].lower()
             unit_rows.append(
-                f"<tr><td>#{u['id']}</td><td><b>{html.escape(u['blood_group'])}</b></td>"
+                f"<tr data-cat='{html.escape(st_cat)}'><td>#{u['id']}</td><td><b>{html.escape(u['blood_group'])}</b></td>"
                 f"<td>{html.escape(u['component'])}</td><td>{html.escape(u['expires_on'])}</td>"
                 f"<td class='{st_cls}'>{html.escape(u['status'])}</td></tr>"
             )
@@ -1069,7 +1072,14 @@ def render_donors_and_stock() -> None:
             empty_msg="No blood units in inventory yet.",
             search_id="q_units",
             search_placeholder="Search unit, group, or status...",
-            card_height=430,
+            card_height=500,
+            filter_pills=[
+                ("All", "all"),
+                ("Available", "available"),
+                ("Reserved", "reserved"),
+                ("Issued", "issued"),
+                ("Expired", "expired"),
+            ],
         )
 
 
