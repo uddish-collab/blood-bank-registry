@@ -1,5 +1,5 @@
 import base64
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 import html
 import io
 from pathlib import Path
@@ -561,6 +561,9 @@ def render_sidebar() -> None:
         for page_name in ["Dashboard", "Donors & Stock", "Hospital Requests", "Audit Log"]:
             btn_type = "primary" if current_page == page_name else "secondary"
             if st.button(page_name, key=f"nav_{page_name}", type=btn_type, use_container_width=True):
+                if page_name == "Audit Log":
+                    st.session_state.pop("cached_audit", None)
+                    st.session_state.pop("cached_staff_map", None)
                 st.session_state["page"] = page_name
                 st.rerun()
 
@@ -592,10 +595,20 @@ def render_table_card(
     search_id: str | None = None,
     search_placeholder: str = "Search...",
     card_height: int = 402,
+    filter_pills: list[tuple[str, str]] | None = None,
 ) -> None:
-    """Shared minimalist transparent table card with optional 0ms live keystroke search."""
+    """Shared minimalist transparent table card with optional 0ms live search and filter pills."""
     th_html = "".join(f"<th>{html.escape(h)}</th>" for h in headers)
     tbody = body_html or f'<tr><td colspan="{len(headers)}" style="color:#71717A;">{html.escape(empty_msg)}</td></tr>'
+
+    # Optional quick-filter pills in the header (e.g. All / Stock / Requests / Cancelled)
+    pills_html = ""
+    if filter_pills:
+        btns = "".join(
+            f'<button class="fpill {"active" if idx == 0 else ""}" data-cat="{html.escape(cat)}" onclick="setCat(this)">{html.escape(lbl)}</button>'
+            for idx, (lbl, cat) in enumerate(filter_pills)
+        )
+        pills_html = f'<div class="pills">{btns}</div>'
 
     search_html = (
         f'<input id="{search_id}" class="search" type="text" autocomplete="off" '
@@ -604,16 +617,27 @@ def render_table_card(
     )
     js_html = (
         f"""<script>
+        let activeCat = 'all';
+        function setCat(btn) {{
+          document.querySelectorAll('.fpill').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeCat = btn.getAttribute('data-cat');
+          filterRows();
+        }}
         function filterRows() {{
-          const q = document.getElementById('{search_id}').value.trim().toLowerCase();
+          const el = document.getElementById('{search_id}');
+          const q = el ? el.value.trim().toLowerCase() : '';
           const rows = document.getElementById('tb').rows;
           for (let i = 0; i < rows.length; i++) {{
             const txt = rows[i].innerText.toLowerCase();
-            rows[i].style.display = (!q || txt.includes(q)) ? '' : 'none';
+            const cat = rows[i].getAttribute('data-cat') || 'all';
+            const matchText = !q || txt.includes(q);
+            const matchCat = (activeCat === 'all') || (cat === activeCat);
+            rows[i].style.display = (matchText && matchCat) ? '' : 'none';
           }}
         }}
         </script>"""
-        if search_id else ""
+        if (search_id or filter_pills) else ""
     )
 
     components.html(
@@ -641,6 +665,20 @@ def render_table_card(
             min-height: 36px;
           }}
           .title {{ font-size: 0.92rem; font-weight: 600; color: #FAFAFA; }}
+          .head-right {{ display: flex; align-items: center; gap: 10px; }}
+          .pills {{ display: flex; gap: 6px; }}
+          .fpill {{
+            background: transparent;
+            border: 1px solid #2A2A30;
+            border-radius: 999px;
+            color: #A1A1AA;
+            font-size: 0.74rem;
+            padding: 4px 11px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+          }}
+          .fpill:hover {{ border-color: #3F3F46; color: #FAFAFA; }}
+          .fpill.active {{ background: rgba(244, 63, 94, 0.16); border-color: #F43F5E; color: #FAFAFA; font-weight: 500; }}
           .search {{
             width: 36px;
             height: 36px;
@@ -698,7 +736,7 @@ def render_table_card(
           <div class="card">
             <div class="head">
               <div class="title">{html.escape(title)}</div>
-              {search_html}
+              <div class="head-right">{pills_html}{search_html}</div>
             </div>
             <div class="scroll">
               <table>
@@ -1207,43 +1245,104 @@ def render_hospital_requests() -> None:
         )
 
 
+def format_local_time(iso_str: str) -> str:
+    """Convert Supabase UTC timestamp to local IST (+05:30) readable format."""
+    try:
+        dt = datetime.fromisoformat(str(iso_str).replace("Z", "+00:00"))
+        ist = dt.astimezone(timezone(timedelta(hours=5, minutes=30)))
+        return ist.strftime("%Y-%m-%d %I:%M %p")
+    except Exception:
+        return str(iso_str)[:16].replace("T", " ")
+
+
+def format_audit_entry(entry: dict, staff_map: dict[str, str]) -> tuple[str, str, str, str, str]:
+    """Turn raw audit_log JSON into human-readable (label, css_class, category, details_text, staff_label)."""
+    action = entry.get("action", "")
+    d = entry.get("details") or {}
+
+    mapping = {
+        "ADD_DONOR":      ("Registered Donor",   "st-ok",  "stock",     f"Blood group {d.get('blood_group', '')}".strip()),
+        "ADD_UNIT":       ("Added Blood Unit",   "st-amb", "stock",     f"{d.get('blood_group', '')} {d.get('component', '')}".strip()),
+        "CREATE_REQUEST": ("New Request",        "st-cyn", "requests",  f"{d.get('hospital', '')} ({d.get('quantity', '')} units)".strip()),
+        "RESERVE_UNITS":  ("Reserved Units",     "st-cyn", "requests",  f"{d.get('reserved_count', 0)} unit(s) reserved"),
+        "ISSUE_UNITS":    ("Issued Units",       "st-ok",  "requests",  "Dispatched to hospital"),
+        "CANCEL_REQUEST": ("Cancelled Request",  "st-low", "cancelled", "Released reserved units"),
+    }
+    label, cls, cat, detail_txt = mapping.get(action, (action, "", "all", str(d) if d else "—"))
+
+    staff_id = entry.get("staff_id")
+    if staff_id and staff_id in staff_map:
+        staff_label = staff_map[staff_id]
+    elif staff_id and staff_id == st.session_state.get("user_id"):
+        staff_label = st.session_state.get("user_email", "You")
+    elif staff_id:
+        staff_label = f"Staff ({str(staff_id)[:6]})"
+    else:
+        staff_label = "System"
+
+    return label, cls, cat, detail_txt, staff_label
+
+
 def render_audit_log() -> None:
-    """Display the Audit Log page showing who did what and when."""
+    """Display the polished Audit Log page with human-readable actions, pills, and Excel export."""
     if "cached_audit" not in st.session_state:
         st.session_state["cached_audit"] = db.get_audit_log()
+    if "cached_staff_map" not in st.session_state:
+        st.session_state["cached_staff_map"] = db.get_staff_map()
 
     logs = st.session_state["cached_audit"]
-    st.markdown('<div class="dash-title">Audit Log</div>', unsafe_allow_html=True)
+    staff_map = st.session_state["cached_staff_map"]
 
+    # Top row: heading on left, 1-click Export Audit button on right
+    hdr_col, exp_col = st.columns([4.2, 1.1])
+    with hdr_col:
+        st.markdown('<div class="dash-title" style="margin-bottom:0;">Audit Log</div>', unsafe_allow_html=True)
+
+    export_rows = []
     log_rows = []
     for entry in logs:
-        action = entry["action"]
-        act_cls = {
-            "RESERVE_UNITS": "st-cyn",
-            "ISSUE_UNITS": "st-ok",
-            "ADD_UNIT": "st-amb",
-            "CANCEL_REQUEST": "st-low",
-        }.get(action, "")
-        # Trim ISO timestamp to 'YYYY-MM-DD HH:MM' for clean display
-        ts = str(entry.get("created_at", ""))[:16].replace("T", " ")
+        label, act_cls, cat, detail_txt, staff_label = format_audit_entry(entry, staff_map)
+        ts = format_local_time(entry.get("created_at", ""))
         rec = f"{entry.get('record_type', '')} #{entry.get('record_id', '')}"
-        details = str(entry.get("details") or {})
-        staff_short = str(entry.get("staff_id") or "system")[:8]
 
+        export_rows.append({
+            "Time": ts,
+            "Action": label,
+            "Record": rec,
+            "Details": detail_txt,
+            "Staff": staff_label,
+        })
         log_rows.append(
-            f"<tr><td>{html.escape(ts)}</td><td class='{act_cls}'>{html.escape(action)}</td>"
-            f"<td>{html.escape(rec)}</td><td>{html.escape(details)}</td>"
-            f"<td style='color:#71717A;'>{html.escape(staff_short)}</td></tr>"
+            f"<tr data-cat='{cat}'><td>{html.escape(ts)}</td><td class='{act_cls}'>{html.escape(label)}</td>"
+            f"<td>{html.escape(rec)}</td><td>{html.escape(detail_txt)}</td>"
+            f"<td style='color:#A1A1AA;'>{html.escape(staff_label)}</td></tr>"
         )
+
+    with exp_col:
+        excel_buf = io.BytesIO()
+        df_audit = pd.DataFrame(export_rows) if export_rows else pd.DataFrame(
+            columns=["Time", "Action", "Record", "Details", "Staff"]
+        )
+        df_audit.to_excel(excel_buf, index=False, engine="openpyxl")
+        st.download_button(
+            "Export Audit",
+            data=excel_buf.getvalue(),
+            file_name=f"audit_log_{date.today().isoformat()}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+        )
+
+    st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
 
     render_table_card(
         title="System Activity Trail",
-        headers=["Time", "Action", "Record", "Details", "Staff ID"],
+        headers=["Time", "Action", "Record", "Details", "Staff"],
         body_html="".join(log_rows),
         empty_msg="No audit events recorded yet.",
         search_id="q_audit",
         search_placeholder="Search action, record, or details...",
-        card_height=435,
+        card_height=475,
+        filter_pills=[("All", "all"), ("Stock", "stock"), ("Requests", "requests"), ("Cancelled", "cancelled")],
     )
 
 

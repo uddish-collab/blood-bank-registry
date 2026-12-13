@@ -50,6 +50,13 @@ def login(email: str, password: str) -> tuple[bool, str]:
         st.session_state["refresh_token"] = response.session.refresh_token
         st.session_state["user_email"] = response.user.email
         st.session_state["user_id"] = response.user.id
+
+        # Auto-register/sync this user in the staff table so Audit Log shows everyone's email
+        client.table("staff").upsert({
+            "id": response.user.id,
+            "email": response.user.email,
+            "full_name": response.user.email.split("@")[0].title(),
+        }).execute()
         return True, "Login successful!"
     except Exception as e:
         # Remove " or phone number" so the error matches our email-only login form
@@ -74,6 +81,11 @@ def restore_session(refresh_token: str) -> bool:
             st.session_state["refresh_token"] = response.session.refresh_token
             st.session_state["user_email"] = response.user.email
             st.session_state["user_id"] = response.user.id
+            client.table("staff").upsert({
+                "id": response.user.id,
+                "email": response.user.email,
+                "full_name": response.user.email.split("@")[0].title(),
+            }).execute()
             return True
     except Exception:
         pass
@@ -180,6 +192,13 @@ def get_compatibility_rules() -> list[dict]:
     client = get_client()
     res = client.table("compatibility_rules").select("*").execute()
     return res.data
+
+
+def get_staff_map() -> dict[str, str]:
+    """Return a dictionary mapping staff UUID -> staff email for Audit Log display."""
+    client = get_client()
+    res = client.table("staff").select("id, email").execute()
+    return {row["id"]: row["email"] for row in res.data}
 
 
 # ============================================================
