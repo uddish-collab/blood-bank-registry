@@ -582,7 +582,13 @@ def inject_app_styles(current_page: str = "Dashboard") -> None:
         }
 
         /* Minimalist floating top-center heartbeat notification pill */
-        @keyframes hbToast {
+        @keyframes hbToastA {
+            0%   { opacity: 0; transform: translate(-50%, -10px); }
+            10%  { opacity: 1; transform: translate(-50%, 0); }
+            82%  { opacity: 1; transform: translate(-50%, 0); }
+            100% { opacity: 0; transform: translate(-50%, -8px); pointer-events: none; }
+        }
+        @keyframes hbToastB {
             0%   { opacity: 0; transform: translate(-50%, -10px); }
             10%  { opacity: 1; transform: translate(-50%, 0); }
             82%  { opacity: 1; transform: translate(-50%, 0); }
@@ -609,7 +615,6 @@ def inject_app_styles(current_page: str = "Dashboard") -> None:
             font-weight: 500;
             color: #FAFAFA;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 16px rgba(244, 63, 94, 0.12);
-            animation: hbToast 3.2s ease forwards;
             pointer-events: none;
         }
         .hb-toast-pulse {
@@ -980,6 +985,29 @@ def invalidate_caches() -> None:
     st.session_state.pop("cached_audit", None)
 
 
+def render_heartbeat_toast(session_key: str) -> None:
+    """Render a floating top-center ECG heartbeat toast when a feedback message is queued."""
+    if session_key in st.session_state:
+        msg = html.escape(st.session_state.pop(session_key))
+        tick = st.session_state.get("toast_tick", 0) + 1
+        st.session_state["toast_tick"] = tick
+        anim = "hbToastA" if tick % 2 == 1 else "hbToastB"
+        st.markdown(
+            f"""
+            <div class="hb-toast" style="animation: {anim} 3.2s ease forwards;">
+                <svg width="26" height="16" viewBox="0 0 36 18" fill="none">
+                    <polyline points="0,9 9,9 13,9 16,2 20,16 24,5 27,9 36,9"
+                              stroke="#F43F5E" stroke-opacity="0.25" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline class="hb-toast-pulse" points="0,9 9,9 13,9 16,2 20,16 24,5 27,9 36,9"
+                              stroke="#F43F5E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>{msg}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
 @st.dialog("Register New Donor")
 def donor_dialog() -> None:
     """Popup modal to register a new blood donor."""
@@ -999,6 +1027,7 @@ def donor_dialog() -> None:
         if "cached_donors" in st.session_state:
             st.session_state["cached_donors"].insert(0, donor)
         st.session_state.pop("cached_audit", None)
+        st.session_state["stock_feedback"] = f"Registered donor {donor['name']} ({blood_group})."
         st.rerun()
 
 
@@ -1019,6 +1048,7 @@ def donation_dialog(donors: list[dict]) -> None:
         ok, msg = db.add_donation_and_unit(options[selected_label], component)
         if ok:
             invalidate_caches()
+            st.session_state["stock_feedback"] = msg
             st.rerun()
         else:
             st.error(msg)
@@ -1118,6 +1148,8 @@ def render_donors_and_stock() -> None:
             ],
         )
 
+    render_heartbeat_toast("stock_feedback")
+
 
 def _compute_stock_heatmap() -> dict[str, dict[str, int]]:
     """Return Available non-expired unit counts keyed by [blood_group][component]."""
@@ -1195,8 +1227,8 @@ def render_profile() -> None:
                               d="M 0 24 L 82 24 L 94 24 L 104 16 L 112 24 L 124 24 L 132 34 L 144 4 L 156 38 L 164 24 L 176 24 L 186 18 L 196 24 L 320 24"
                               fill="none" stroke="#F43F5E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
-                    <div style="font-size:0.76rem;color:#71717A;font-style:italic;letter-spacing:0.01em;margin-top:6px;text-align:center;">
-                        &ldquo;Every unit tracked is a heartbeat kept alive.&rdquo;
+                    <div style="font-size:0.84rem;color:#D4D4D8;font-style:italic;font-weight:500;letter-spacing:0.015em;margin-top:8px;text-align:center;">
+                        &ldquo;<span style="color:#FBBF24;">Every unit tracked</span> is a <span style="color:#F43F5E;font-weight:600;">heartbeat</span> kept alive.&rdquo;
                     </div>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:0;">
@@ -1604,6 +1636,7 @@ def request_dialog() -> None:
         if "cached_requests" in st.session_state:
             st.session_state["cached_requests"].insert(0, req)
         st.session_state.pop("cached_audit", None)
+        st.session_state["req_feedback"] = f"Created request #{req['id']} for {hospital.strip()}."
         st.rerun()
 
 
@@ -1770,22 +1803,7 @@ def render_hospital_requests() -> None:
         )
 
     # Render floating heartbeat toast at the very bottom (takes 0px layout space)
-    if "req_feedback" in st.session_state:
-        msg = html.escape(st.session_state.pop("req_feedback"))
-        st.markdown(
-            f"""
-            <div class="hb-toast">
-                <svg width="26" height="16" viewBox="0 0 36 18" fill="none">
-                    <polyline points="0,9 9,9 13,9 16,2 20,16 24,5 27,9 36,9"
-                              stroke="#F43F5E" stroke-opacity="0.25" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                    <polyline class="hb-toast-pulse" points="0,9 9,9 13,9 16,2 20,16 24,5 27,9 36,9"
-                              stroke="#F43F5E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>{msg}</span>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    render_heartbeat_toast("req_feedback")
 
 
 def format_local_time(iso_str: str) -> str:
