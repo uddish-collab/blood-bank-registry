@@ -147,3 +147,9 @@ blood-bank-registry/
 | `#F59E0B` | **Units Near Expiry / Watch / Issued** warning states |
 | `#06B6D4` | **Pending Orders / Reserved / Plasma** operational highlights |
 
+---
+
+<div align="center">
+  <img src="assets/heartbeat.svg" alt="Every unit tracked is a heartbeat kept alive." width="420" />
+</div>
+
