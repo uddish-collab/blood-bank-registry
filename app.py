@@ -388,6 +388,23 @@ def inject_app_styles(current_page: str = "Dashboard") -> None:
             border-color: rgba(244, 63, 94, 0.55) !important;
             box-shadow: 0 4px 14px rgba(244, 63, 94, 0.12) !important;
         }
+        /* Static Log Out button below Profile Card (soft crimson hover, no reveal glitch) */
+        div:has(.logout-reveal-marker) + div[data-testid="stElementContainer"] button {
+            background: #19191E !important;
+            border: 1px solid #2A2A32 !important;
+            border-radius: 8px !important;
+            padding: 0.42rem 0.75rem !important;
+            color: #A1A1AA !important;
+            font-size: 0.80rem !important;
+            font-weight: 500 !important;
+            justify-content: center !important;
+            transition: all 0.18s ease !important;
+        }
+        div:has(.logout-reveal-marker) + div[data-testid="stElementContainer"] button:hover {
+            color: #FB7185 !important;
+            border-color: rgba(244, 63, 94, 0.45) !important;
+            background: rgba(244, 63, 94, 0.10) !important;
+        }
 
         /* Sidebar navigation buttons + minimal SVG icon support */
         section[data-testid="stSidebar"] div[data-testid="stButton"] button {
@@ -653,11 +670,12 @@ def render_sidebar() -> None:
         st.markdown('<span class="profile-marker"></span>', unsafe_allow_html=True)
         short_email = user_email if len(user_email) <= 21 else user_email[:18] + "..."
         profile_type = "primary" if current_page == "Profile" else "secondary"
-        if st.button(f"{short_email}  ›", key="nav_profile", type=profile_type, use_container_width=True):
+        if st.button(short_email, key="nav_profile", type=profile_type, use_container_width=True):
             st.session_state["page"] = "Profile"
             st.rerun()
 
-        # Log Out button
+        # Hover-revealed Log Out button (Variant C)
+        st.markdown('<span class="logout-reveal-marker"></span>', unsafe_allow_html=True)
         if st.button("Log Out", key="nav_logout", use_container_width=True):
             db.logout()
             st.session_state.pop("page", None)
