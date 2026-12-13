@@ -281,7 +281,7 @@ def inject_app_styles() -> None:
         [data-testid="stMainBlockContainer"], .block-container {
             max-width: 1240px !important;
             margin: 0 auto !important;
-            padding: 6vh 2.2rem 2rem 2.2rem !important;
+            padding: 5vh 2.2rem 1.5rem 2.2rem !important;
         }
 
         /* ---- AUTO-HIDE HOVER SIDEBAR ---- */
@@ -440,6 +440,77 @@ def inject_app_styles() -> None:
         div[data-testid="stDownloadButton"] button,
         div[data-baseweb="select"] > div {
             transition: all 0.2s ease !important;
+        }
+        /* Prevent Chrome autofill from turning any input box white */
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover,
+        input:-webkit-autofill:focus {
+            -webkit-box-shadow: 0 0 0 100px #27272A inset !important;
+            -webkit-text-fill-color: #FAFAFA !important;
+        }
+
+        /* Style ONLY the Fulfill Request container with fixed 225px height so alignment never shifts */
+        .st-key-fulfill_card {
+            background-color: #18181B !important;
+            border: 1px solid #2A2A30 !important;
+            border-radius: 12px !important;
+            padding: 16px 20px !important;
+            margin: 1px !important;
+            height: 225px !important;
+        }
+        /* Keep toast container completely out of document flow so page NEVER shifts */
+        div[data-testid="stElementContainer"]:has(.hb-toast) {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 0 !important;
+            height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
+        }
+        /* Keep selectbox inside Fulfill Request clean and matching #1F1F23 */
+        div[data-baseweb="select"] > div {
+            background-color: #1F1F23 !important;
+            border: 1px solid #2A2A30 !important;
+            border-radius: 8px !important;
+        }
+
+        /* Minimalist floating top-center heartbeat notification pill */
+        @keyframes hbToast {
+            0%   { opacity: 0; transform: translate(-50%, -10px); }
+            10%  { opacity: 1; transform: translate(-50%, 0); }
+            82%  { opacity: 1; transform: translate(-50%, 0); }
+            100% { opacity: 0; transform: translate(-50%, -8px); pointer-events: none; }
+        }
+        @keyframes hbLine {
+            0%   { stroke-dashoffset: 60; }
+            100% { stroke-dashoffset: -60; }
+        }
+        .hb-toast {
+            position: fixed;
+            top: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            background: #18181B;
+            border: 1px solid #2A2A30;
+            border-radius: 999px;
+            padding: 8px 18px 8px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: #FAFAFA;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 16px rgba(244, 63, 94, 0.12);
+            animation: hbToast 3.2s ease forwards;
+            pointer-events: none;
+        }
+        .hb-toast-pulse {
+            stroke-dasharray: 28 32;
+            animation: hbLine 1.4s linear infinite;
+            filter: drop-shadow(0 0 4px rgba(244, 63, 94, 0.8));
         }
 
         /* Profile page card */
@@ -751,6 +822,12 @@ def render_dashboard() -> None:
 # DONORS & STOCK PAGE (PHASE 3, STEP 3)
 # ============================================================
 
+def invalidate_caches() -> None:
+    """Force Dashboard and Audit Log to refresh from Supabase after any data change."""
+    st.session_state["dash_loaded"] = False
+    st.session_state.pop("cached_audit", None)
+
+
 @st.dialog("Register New Donor")
 def donor_dialog() -> None:
     """Popup modal to register a new blood donor."""
@@ -765,9 +842,11 @@ def donor_dialog() -> None:
         if not name.strip() or not phone.strip():
             st.error("Please enter both name and phone number.")
             return
-        db.add_donor(name, phone, blood_group, consent)
-        st.session_state.pop("cached_donors", None)
-        st.session_state["dash_loaded"] = False
+        donor = db.add_donor(name, phone, blood_group, consent)
+        # Prepend straight into memory so we don't re-fetch the whole table from Supabase
+        if "cached_donors" in st.session_state:
+            st.session_state["cached_donors"].insert(0, donor)
+        st.session_state.pop("cached_audit", None)
         st.rerun()
 
 
@@ -787,7 +866,7 @@ def donation_dialog(donors: list[dict]) -> None:
     if submitted:
         ok, msg = db.add_donation_and_unit(options[selected_label], component)
         if ok:
-            st.session_state["dash_loaded"] = False
+            invalidate_caches()
             st.rerun()
         else:
             st.error(msg)
@@ -850,7 +929,7 @@ def render_donors_and_stock() -> None:
             empty_msg="No donors registered yet.",
             search_id="q_donors",
             search_placeholder="Search name, phone, or group...",
-            card_height=505,
+            card_height=430,
         )
 
     with right_col:
@@ -874,7 +953,7 @@ def render_donors_and_stock() -> None:
             empty_msg="No blood units in inventory yet.",
             search_id="q_units",
             search_placeholder="Search unit, group, or status...",
-            card_height=505,
+            card_height=430,
         )
 
 
@@ -921,6 +1000,254 @@ def render_profile() -> None:
 
 
 # ============================================================
+# HOSPITAL REQUESTS & AUDIT LOG (PHASE 3, STEP 4)
+# ============================================================
+
+@st.dialog("New Hospital Request")
+def request_dialog() -> None:
+    """Popup modal to create a new hospital blood request."""
+    with st.form("new_request_form", border=False):
+        hospital = st.text_input("Hospital Name", placeholder="City General Hospital")
+        patient_group = st.selectbox("Patient Blood Group", db.BLOOD_GROUPS)
+        component = st.selectbox("Component", db.COMPONENTS)
+        quantity = st.number_input("Quantity (Units)", min_value=1, max_value=50, value=1, step=1)
+        urgency = st.selectbox("Urgency", ["Normal", "Critical"])
+        submitted = st.form_submit_button("Create Request", type="primary", use_container_width=True)
+
+    if submitted:
+        if not hospital.strip():
+            st.error("Please enter a hospital name.")
+            return
+        req = db.create_request(hospital, patient_group, component, int(quantity), urgency)
+        # Prepend straight into memory (0ms) instead of re-fetching blood_units & requests
+        if "cached_requests" in st.session_state:
+            st.session_state["cached_requests"].insert(0, req)
+        st.session_state.pop("cached_audit", None)
+        st.rerun()
+
+
+def render_hospital_requests() -> None:
+    """Display Hospital Requests queue and FEFO Auto-Reserve / Issue / Cancel actions."""
+    if not st.session_state.get("dash_loaded"):
+        db.expire_old_units()
+        st.session_state["cached_units"] = db.get_blood_units()
+        st.session_state["cached_requests"] = db.get_requests()
+        st.session_state["dash_loaded"] = True
+    if "cached_rules" not in st.session_state:
+        st.session_state["cached_rules"] = db.get_compatibility_rules()
+
+    requests = st.session_state["cached_requests"]
+    units = st.session_state["cached_units"]
+    rules = st.session_state["cached_rules"]
+
+    # Top row: heading on left, + New Request popup button on right
+    hdr_col, btn_col = st.columns([4.2, 1.1])
+    with hdr_col:
+        st.markdown('<div class="dash-title" style="margin-bottom:0;">Hospital Requests</div>', unsafe_allow_html=True)
+    with btn_col:
+        if st.button("+ New Request", type="primary", use_container_width=True):
+            request_dialog()
+
+    st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
+
+    # Left: Requests Queue table | Right: Fulfill Request + Compatible Stock Ready
+    left_col, right_col = st.columns([1.55, 1])
+
+    with left_col:
+        req_rows = []
+        for r in requests:
+            urg_cls = "st-low" if r["urgency"] == "Critical" else ""
+            st_cls = {
+                "Pending": "st-amb",
+                "Partial": "st-cyn",
+                "Reserved": "st-cyn",
+                "Issued": "st-ok",
+                "Cancelled": "st-low",
+            }.get(r["status"], "")
+            req_rows.append(
+                f"<tr><td>#{r['id']}</td><td>{html.escape(r['hospital'])}</td>"
+                f"<td><b>{html.escape(r['patient_group'])}</b></td><td>{html.escape(r['component'])}</td>"
+                f"<td>{r['quantity']}</td><td class='{urg_cls}'>{html.escape(r['urgency'])}</td>"
+                f"<td class='{st_cls}'>{html.escape(r['status'])}</td></tr>"
+            )
+        render_table_card(
+            title="Requests Queue",
+            headers=["ID", "Hospital", "Group", "Component", "Qty", "Urgency", "Status"],
+            body_html="".join(req_rows),
+            empty_msg="No hospital requests yet.",
+            search_id="q_requests",
+            search_placeholder="Search hospital, group, or status...",
+            card_height=475,
+        )
+
+    with right_col:
+        open_reqs = [r for r in requests if r["status"] in ("Pending", "Partial", "Reserved")]
+        compat_rows = []
+
+        # Unified minimalist Fulfill Request card (key="fulfill_card" gives exact #2A2A30 border & 12px radius)
+        with st.container(key="fulfill_card"):
+            st.markdown(
+                """
+                <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;font-size:14.7px;font-weight:600;color:#FAFAFA;margin:2px 0 4px 0;">Fulfill Request</div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            if not open_reqs:
+                st.markdown(
+                    '<div style="color:#71717A;font-size:0.84rem;padding:18px 0;text-align:center;">'
+                    'No open requests to process right now.</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                req_map = {
+                    f"#{r['id']} — {r['hospital']} ({r['quantity']}x {r['patient_group']} {r['component']})": r
+                    for r in open_reqs
+                }
+                chosen_label = st.selectbox("Open Request", list(req_map.keys()), key="fulfill_select", label_visibility="collapsed")
+                chosen = req_map[chosen_label]
+                held_count = sum(1 for u in units if u.get("request_id") == chosen["id"] and u["status"] == "Reserved")
+
+                res_color = "#10B981" if held_count >= chosen["quantity"] else "#F59E0B"
+                st_color = "#06B6D4"
+                urg_color = "#F43F5E" if chosen["urgency"] == "Critical" else "#10B981"
+                st.markdown(
+                    f"""
+                    <div style="display:flex;justify-content:space-between;font-size:0.8rem;
+                                background:#1F1F23;border:1px solid #2A2A30;border-radius:8px;
+                                padding:9px 12px;margin:4px 0 12px 0;">
+                        <span style="display:flex;align-items:center;gap:6px;color:#A1A1AA;">
+                            <span class="kpi-dot" style="background:{res_color};"></span>
+                            Reserved: <b style="color:#FAFAFA;">{held_count}/{chosen['quantity']}</b>
+                        </span>
+                        <span style="display:flex;align-items:center;gap:6px;color:#A1A1AA;">
+                            <span class="kpi-dot" style="background:{st_color};"></span>
+                            <b style="color:#FAFAFA;">{html.escape(chosen['status'])}</b>
+                        </span>
+                        <span style="display:flex;align-items:center;gap:6px;color:#A1A1AA;">
+                            <span class="kpi-dot" style="background:{urg_color};"></span>
+                            <b style="color:{urg_color};">{html.escape(chosen['urgency'])}</b>
+                        </span>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+                b1, b2, b3 = st.columns(3)
+                with b1:
+                    if st.button("Auto-Reserve", type="primary", use_container_width=True, disabled=(chosen["status"] == "Reserved")):
+                        count = db.reserve_for_request(chosen["id"])
+                        if count > 0:
+                            invalidate_caches()
+                            st.session_state["req_feedback"] = f"Reserved {count} unit(s) for #{chosen['id']}!"
+                        else:
+                            # Nothing changed in the DB, so keep cached tables instant
+                            st.session_state["req_feedback"] = "No compatible units available."
+                        st.rerun()
+                with b2:
+                    if st.button("Issue", use_container_width=True, disabled=(held_count == 0)):
+                        db.issue_request(chosen["id"])
+                        invalidate_caches()
+                        st.session_state["req_feedback"] = f"Issued {held_count} unit(s) for #{chosen['id']}!"
+                        st.rerun()
+                with b3:
+                    if st.button("Cancel", use_container_width=True):
+                        db.cancel_request(chosen["id"])
+                        invalidate_caches()
+                        st.session_state["req_feedback"] = f"Request #{chosen['id']} cancelled."
+                        st.rerun()
+
+                # Compute compatible Available unexpired units for the selected request
+                today_str = date.today().isoformat()
+                valid_donors = {
+                    rule["donor_group"]
+                    for rule in rules
+                    if rule["component"] == chosen["component"] and rule["recipient_group"] == chosen["patient_group"]
+                }
+                matches = sorted(
+                    [
+                        u for u in units
+                        if u["status"] == "Available"
+                        and u["expires_on"] >= today_str
+                        and u["component"] == chosen["component"]
+                        and u["blood_group"] in valid_donors
+                    ],
+                    key=lambda x: x["expires_on"],
+                )
+                for m in matches:
+                    compat_rows.append(
+                        f"<tr><td>#{m['id']}</td><td><b>{html.escape(m['blood_group'])}</b></td>"
+                        f"<td class='st-ok'>{html.escape(m['expires_on'])}</td></tr>"
+                    )
+
+        render_table_card(
+            title=f"Compatible Stock Ready ({len(compat_rows)})" if open_reqs else "Compatible Stock Ready",
+            headers=["Unit", "Group", "Expires On"],
+            body_html="".join(compat_rows),
+            empty_msg="No compatible units currently available." if open_reqs else "Select an open request above.",
+            card_height=234,
+        )
+
+    # Render floating heartbeat toast at the very bottom (takes 0px layout space)
+    if "req_feedback" in st.session_state:
+        msg = html.escape(st.session_state.pop("req_feedback"))
+        st.markdown(
+            f"""
+            <div class="hb-toast">
+                <svg width="26" height="16" viewBox="0 0 36 18" fill="none">
+                    <polyline points="0,9 9,9 13,9 16,2 20,16 24,5 27,9 36,9"
+                              stroke="#F43F5E" stroke-opacity="0.25" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline class="hb-toast-pulse" points="0,9 9,9 13,9 16,2 20,16 24,5 27,9 36,9"
+                              stroke="#F43F5E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>{msg}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
+def render_audit_log() -> None:
+    """Display the Audit Log page showing who did what and when."""
+    if "cached_audit" not in st.session_state:
+        st.session_state["cached_audit"] = db.get_audit_log()
+
+    logs = st.session_state["cached_audit"]
+    st.markdown('<div class="dash-title">Audit Log</div>', unsafe_allow_html=True)
+
+    log_rows = []
+    for entry in logs:
+        action = entry["action"]
+        act_cls = {
+            "RESERVE_UNITS": "st-cyn",
+            "ISSUE_UNITS": "st-ok",
+            "ADD_UNIT": "st-amb",
+            "CANCEL_REQUEST": "st-low",
+        }.get(action, "")
+        # Trim ISO timestamp to 'YYYY-MM-DD HH:MM' for clean display
+        ts = str(entry.get("created_at", ""))[:16].replace("T", " ")
+        rec = f"{entry.get('record_type', '')} #{entry.get('record_id', '')}"
+        details = str(entry.get("details") or {})
+        staff_short = str(entry.get("staff_id") or "system")[:8]
+
+        log_rows.append(
+            f"<tr><td>{html.escape(ts)}</td><td class='{act_cls}'>{html.escape(action)}</td>"
+            f"<td>{html.escape(rec)}</td><td>{html.escape(details)}</td>"
+            f"<td style='color:#71717A;'>{html.escape(staff_short)}</td></tr>"
+        )
+
+    render_table_card(
+        title="System Activity Trail",
+        headers=["Time", "Action", "Record", "Details", "Staff ID"],
+        body_html="".join(log_rows),
+        empty_msg="No audit events recorded yet.",
+        search_id="q_audit",
+        search_placeholder="Search action, record, or details...",
+        card_height=435,
+    )
+
+
+# ============================================================
 # MAIN APP ENTRYPOINT
 # ============================================================
 
@@ -948,11 +1275,12 @@ else:
         render_dashboard()
     elif page == "Donors & Stock":
         render_donors_and_stock()
+    elif page == "Hospital Requests":
+        render_hospital_requests()
+    elif page == "Audit Log":
+        render_audit_log()
     elif page == "Profile":
         render_profile()
-    else:
-        st.markdown(f'<div class="dash-title">{html.escape(page)}</div>', unsafe_allow_html=True)
-        st.info(f"{page} will be built in the next step!")
 
     # Write the cookie at the very bottom (after all content) so it never shifts the page top
     if st.session_state.pop("sync_cookie", False):

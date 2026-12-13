@@ -19,27 +19,25 @@ SHELF_LIFE_DAYS = {
 # ============================================================
 
 def get_client() -> Client:
-    """Create a Supabase client and attach the logged-in user's session if present."""
-    # Load our project URL and public anon key from .streamlit/secrets.toml
-    url = st.secrets["SUPABASE_URL"]
-    key = st.secrets["SUPABASE_KEY"]
-    client = create_client(url, key)
+    """Reuse a single Supabase client per session to avoid slow repeated auth setup."""
+    if "sb_client" not in st.session_state:
+        url = st.secrets["SUPABASE_URL"]
+        key = st.secrets["SUPABASE_KEY"]
+        client = create_client(url, key)
+        if "access_token" in st.session_state and "refresh_token" in st.session_state:
+            client.auth.set_session(
+                st.session_state["access_token"],
+                st.session_state["refresh_token"],
+            )
+        st.session_state["sb_client"] = client
 
-    # Streamlit reruns this Python file from top to bottom on every button click.
-    # If the user already logged in, we hand their saved tokens back to Supabase
-    # so Postgres Row Level Security (RLS) still recognizes them.
-    if "access_token" in st.session_state and "refresh_token" in st.session_state:
-        client.auth.set_session(
-            st.session_state["access_token"],
-            st.session_state["refresh_token"],
-        )
-
-    return client
+    return st.session_state["sb_client"]
 
 
 def login(email: str, password: str) -> tuple[bool, str]:
     """Sign in a staff member using Supabase Auth and save their session."""
     try:
+        st.session_state.pop("sb_client", None)
         client = get_client()
         # Ask Supabase Auth to verify the email and password
         response = client.auth.sign_in_with_password(
@@ -62,7 +60,7 @@ def login(email: str, password: str) -> tuple[bool, str]:
 def logout() -> None:
     """Clear the saved login tokens from Streamlit's memory."""
     # Remove each login key safely (None avoids an error if a key is missing)
-    for key in ["access_token", "refresh_token", "user_email", "user_id"]:
+    for key in ["access_token", "refresh_token", "user_email", "user_id", "sb_client"]:
         st.session_state.pop(key, None)
 
 
@@ -174,6 +172,13 @@ def get_audit_log() -> list[dict]:
     """Return the latest 50 audit log entries, newest first."""
     client = get_client()
     res = client.table("audit_log").select("*").order("created_at", desc=True).limit(50).execute()
+    return res.data
+
+
+def get_compatibility_rules() -> list[dict]:
+    """Return all 71 blood compatibility rules."""
+    client = get_client()
+    res = client.table("compatibility_rules").select("*").execute()
     return res.data
 
 
