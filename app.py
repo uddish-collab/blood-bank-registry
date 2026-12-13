@@ -12,15 +12,19 @@ import db
 # Set the browser tab title, tab icon (our logo), and wide page layout
 st.set_page_config(
     page_title="Blood Bank Registry",
-    page_icon="assets/logo.png",
+    page_icon="assets/favicon.png",
     layout="wide",
 )
 
 
+def load_asset_base64(filename: str) -> str:
+    """Read an image from assets/ and convert it to base64 text for inline HTML <img>."""
+    return base64.b64encode((Path(__file__).parent / "assets" / filename).read_bytes()).decode("utf-8")
+
+
 def load_logo_base64() -> str:
     """Read assets/logo.png and convert it to base64 text so HTML <img> can display it."""
-    logo_path = Path(__file__).parent / "assets" / "logo.png"
-    return base64.b64encode(logo_path.read_bytes()).decode("utf-8")
+    return load_asset_base64("logo.png")
 
 
 def render_login_screen() -> None:
@@ -1137,7 +1141,7 @@ def render_profile() -> None:
     """Display the balanced 2-column Staff Profile card and Live Stock Coverage Heatmap."""
     user_email = st.session_state.get("user_email", "—")
     user_id = st.session_state.get("user_id", "—")
-    initial = user_email[0].upper() if user_email else "S"
+    fav_b64 = load_asset_base64("favicon.png")
     role_lbl = "Admin" if "admin" in user_email.lower() else "Staff"
     short_id = f"{str(user_id)[:8]}...{str(user_id)[-4:]}" if len(str(user_id)) > 14 else str(user_id)
 
@@ -1173,10 +1177,10 @@ def render_profile() -> None:
             <div style="background:#1F1F23;border:1px solid #2A2A30;border-radius:12px;padding:24px 24px;
                         height:460px;display:flex;flex-direction:column;justify-content:space-between;">
                 <div style="display:flex;align-items:center;gap:14px;padding-bottom:16px;border-bottom:1px solid #27272C;">
-                    <div style="width:46px;height:46px;border-radius:50%;background:#27272A;color:#F43F5E;
+                    <div style="width:46px;height:46px;border-radius:50%;background:#18181B;
                                 border:1px solid rgba(244,63,94,0.35);display:flex;align-items:center;
-                                justify-content:center;font-weight:700;font-size:1.15rem;flex-shrink:0;">
-                        {html.escape(initial)}
+                                justify-content:center;flex-shrink:0;">
+                        <img src="data:image/png;base64,{fav_b64}" width="26" style="display:block;" />
                     </div>
                     <div style="min-width:0;">
                         <div style="font-size:1.0rem;font-weight:600;color:#FAFAFA;word-break:break-all;">{html.escape(user_email)}</div>
