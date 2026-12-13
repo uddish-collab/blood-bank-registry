@@ -133,3 +133,17 @@ blood-bank-registry/
     ├── logo.png             # Brand ECG infinity mark
     └── favicon.png          # Liquid blood-drop browser favicon & profile avatar
 ```
+
+---
+
+## Design System & Color Semantics
+
+| Token / Hex | Surface / Semantic Role |
+| :--- | :--- |
+| `#18181B` | Primary matte obsidian canvas & iframe background |
+| `#1F1F23` | Elevated KPI, chart, and table card surfaces (`#2A2A30` hairline borders) |
+| `#F43F5E` | Brand crimson accent, **Low Stock / Critical / Expired** alerts, and active indicators |
+| `#10B981` | **Available / Healthy / Signed** stock & supply bar indicators |
+| `#F59E0B` | **Units Near Expiry / Watch / Issued** warning states |
+| `#06B6D4` | **Pending Orders / Reserved / Plasma** operational highlights |
+
