@@ -772,23 +772,30 @@ def render_table_card(
             flex-direction: column;
           }}
           .head {{
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: space-between;
             margin-bottom: 12px;
             min-height: 36px;
           }}
-          .title {{ font-size: 0.92rem; font-weight: 600; color: #FAFAFA; }}
-          .head-right {{ display: flex; align-items: center; gap: 10px; }}
-          .pills {{ display: flex; gap: 6px; }}
+          .title {{ font-size: 0.92rem; font-weight: 600; color: #FAFAFA; white-space: nowrap; }}
+          .head-right {{ display: flex; align-items: center; gap: 8px; min-width: 0; }}
+          .pills {{ display: flex; gap: 5px; transition: opacity 0.16s ease; }}
+          .head-right:has(.search:focus) .pills,
+          .head-right:has(.search:not(:placeholder-shown)) .pills {{
+            opacity: 0;
+            pointer-events: none;
+          }}
           .fpill {{
             background: transparent;
             border: 1px solid #2A2A30;
             border-radius: 999px;
             color: #A1A1AA;
-            font-size: 0.74rem;
-            padding: 4px 11px;
+            font-size: 0.72rem;
+            padding: 3px 9px;
             cursor: pointer;
+            white-space: nowrap;
             transition: all 0.18s ease;
           }}
           .fpill:hover {{ border-color: #3F3F46; color: #FAFAFA; }}
@@ -811,10 +818,16 @@ def render_table_card(
           }}
           .search::placeholder {{ color: transparent; }}
           .search:focus, .search:not(:placeholder-shown) {{
-            width: 215px;
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 220px;
+            background-color: #18181B;
             background-position: 11px center;
-            padding: 0 10px 0 34px;
-            border-color: rgba(244, 63, 94, 0.55);
+            padding: 0 12px 0 34px;
+            border-color: #F43F5E;
+            box-shadow: -14px 0 18px #18181B;
+            z-index: 20;
             cursor: text;
           }}
           .search:focus::placeholder {{ color: #71717A; }}
@@ -1051,6 +1064,32 @@ def donation_dialog(donors: list[dict]) -> None:
             st.error(msg)
 
 
+@st.dialog("Clear Screening & Release Unit")
+def quarantine_dialog(units: list[dict]) -> None:
+    """Popup modal to promote a Quarantined blood unit to Available after lab screening."""
+    q_units = [u for u in units if u["status"] == "Quarantined"]
+    if not q_units:
+        st.info("No blood units are currently in quarantine.")
+        return
+
+    options = {
+        f"#{u['id']} — {u['blood_group']} {u['component']} (exp {u['expires_on']})": u["id"]
+        for u in q_units
+    }
+    with st.form("clear_quarantine_form", border=False):
+        selected_label = st.selectbox("Select Quarantined Unit", list(options.keys()))
+        submitted = st.form_submit_button("Mark Screening Passed (Available)", type="primary", use_container_width=True)
+
+    if submitted:
+        ok, msg = db.clear_quarantine(options[selected_label])
+        if ok:
+            invalidate_caches()
+            st.session_state["stock_feedback"] = msg
+            st.rerun()
+        else:
+            st.error(msg)
+
+
 def render_donors_and_stock() -> None:
     """Display the Donors & Stock workspace with popup forms and Excel export."""
     if "cached_donors" not in st.session_state:
@@ -1064,7 +1103,7 @@ def render_donors_and_stock() -> None:
     donors = st.session_state["cached_donors"]
     units = st.session_state["cached_units"]
 
-    hdr_col, b1_col, b2_col, b3_col = st.columns([2.6, 1.1, 1.1, 1.1])
+    hdr_col, b1_col, b2_col, b3_col, b4_col = st.columns([2.2, 1.05, 1.05, 1.15, 1.05])
     with hdr_col:
         st.markdown('<div class="dash-title" style="margin-bottom:0;">Donors &amp; Stock</div>', unsafe_allow_html=True)
     with b1_col:
@@ -1074,6 +1113,9 @@ def render_donors_and_stock() -> None:
         if st.button("+ Log Donation", type="primary", use_container_width=True):
             donation_dialog(donors)
     with b3_col:
+        if st.button("Clear Quarantine", use_container_width=True):
+            quarantine_dialog(units)
+    with b4_col:
         excel_buf = io.BytesIO()
         df_export = pd.DataFrame(units) if units else pd.DataFrame(
             columns=["id", "donation_id", "blood_group", "component", "collected_on", "expires_on", "status", "request_id"]
@@ -1118,6 +1160,7 @@ def render_donors_and_stock() -> None:
         unit_rows = []
         for u in units:
             st_cls = {
+                "Quarantined": "st-amb",
                 "Available": "st-ok",
                 "Reserved": "st-cyn",
                 "Issued": "st-amb",
@@ -1130,7 +1173,7 @@ def render_donors_and_stock() -> None:
                 f"<td class='{st_cls}'>{html.escape(u['status'])}</td></tr>"
             )
         render_table_card(
-            title="Blood Units Inventory",
+            title="Blood Units",
             headers=["Unit", "Group", "Component", "Expires On", "Status"],
             body_html="".join(unit_rows),
             empty_msg="No blood units in inventory yet.",
@@ -1140,6 +1183,7 @@ def render_donors_and_stock() -> None:
             filter_pills=[
                 ("All", "all"),
                 ("Available", "available"),
+                ("Quarantined", "quarantined"),
                 ("Reserved", "reserved"),
                 ("Issued", "issued"),
                 ("Expired", "expired"),
@@ -1337,7 +1381,7 @@ def render_analytics() -> None:
     today_str = today.isoformat()
 
     # Compute Supply vs. Open Demand & 7-Day Collection Trend in Python, then pass JSON to the client-side SVG/HTML charts
-    st_counts = {"Available": 0, "Reserved": 0, "Issued": 0, "Expired": 0}
+    st_counts = {"Available": 0, "Quarantined": 0, "Reserved": 0, "Issued": 0, "Expired": 0}
     comp_counts = {c: 0 for c in db.COMPONENTS}
     for u in units:
         st_name = u["status"]
@@ -1346,7 +1390,13 @@ def render_analytics() -> None:
         if st_name == "Available" and u["expires_on"] >= today_str and u["component"] in comp_counts:
             comp_counts[u["component"]] += 1
 
-    status_colors = {"Available": "#10B981", "Reserved": "#06B6D4", "Issued": "#F59E0B", "Expired": "#F43F5E"}
+    status_colors = {
+        "Available": "#10B981",
+        "Quarantined": "#A855F7",
+        "Reserved": "#06B6D4",
+        "Issued": "#F59E0B",
+        "Expired": "#F43F5E",
+    }
     status_list = [{"label": k, "count": v, "color": status_colors[k]} for k, v in st_counts.items() if v > 0 or k == "Available"]
 
     comp_meta = [
@@ -1823,9 +1873,10 @@ def format_audit_entry(entry: dict, staff_map: dict[str, str]) -> tuple[str, str
     d = entry.get("details") or {}
 
     mapping = {
-        "ADD_DONOR":      ("Registered Donor",   "st-ok",  "stock",     f"Blood group {d.get('blood_group', '')}".strip()),
-        "ADD_UNIT":       ("Added Blood Unit",   "st-amb", "stock",     f"{d.get('blood_group', '')} {d.get('component', '')}".strip()),
-        "CREATE_REQUEST": ("New Request",        "st-cyn", "requests",  f"{d.get('hospital', '')} ({d.get('quantity', '')} units)".strip()),
+        "ADD_DONOR":        ("Registered Donor",   "st-ok",  "stock",     f"Blood group {d.get('blood_group', '')}".strip()),
+        "ADD_UNIT":         ("Added Blood Unit",   "st-amb", "stock",     f"{d.get('blood_group', '')} {d.get('component', '')}".strip()),
+        "CLEAR_QUARANTINE": ("Cleared Quarantine", "st-ok",  "stock",     f"{d.get('blood_group', '')} {d.get('component', '')}".strip()),
+        "CREATE_REQUEST":   ("New Request",        "st-cyn", "requests",  f"{d.get('hospital', '')} ({d.get('quantity', '')} units)".strip()),
         "RESERVE_UNITS":  ("Reserved Units",     "st-cyn", "requests",  f"{d.get('reserved_count', 0)} unit(s) reserved"),
         "ISSUE_UNITS":    ("Issued Units",       "st-ok",  "requests",  "Dispatched to hospital"),
         "CANCEL_REQUEST": ("Cancelled Request",  "st-low", "cancelled", "Released reserved units"),

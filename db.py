@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date
 import streamlit as st
 from supabase import create_client, Client
 
@@ -156,76 +156,52 @@ def get_staff_map() -> dict[str, str]:
 # STEP 4: WRITE & ACTION FUNCTIONS
 # ============================================================
 
-def log_action(action: str, record_type: str, record_id: int, details: dict | None = None) -> None:
-    """Save one entry to audit_log showing who did what."""
-    client = get_client()
-    # Record the logged-in user's ID, what action they took, which table/row changed, and extra info
-    client.table("audit_log").insert({
-        "staff_id": st.session_state.get("user_id"),
-        "action": action,
-        "record_type": record_type,
-        "record_id": record_id,
-        "details": details or {},
-    }).execute()
+def _extract_rpc_error(exc: Exception) -> str:
+    """Extract a clean, human-readable message from a Supabase/PostgREST RPC error."""
+    msg = getattr(exc, "message", None)
+    return str(msg) if msg else str(exc)
 
 
 def add_donor(name: str, phone: str, blood_group: str, consent: bool) -> dict:
-    """Register a new donor and record their consent date if given."""
+    """Register a new donor (Postgres trigger automatically logs ADD_DONOR via auth.uid())."""
     client = get_client()
     row = {
-        "name": name.strip(),   # .strip() removes accidental leading/trailing spaces
+        "name": name.strip(),
         "phone": phone.strip(),
         "blood_group": blood_group,
         "consent": consent,
-        # Only save today's date if the donor actually gave consent
         "consent_date": date.today().isoformat() if consent else None,
     }
     res = client.table("donors").insert(row).execute()
-    # Supabase returns a list of inserted rows; [0] grabs the newly created donor
-    donor = res.data[0]
-    log_action("ADD_DONOR", "donors", donor["id"], {"blood_group": blood_group})
-    return donor
+    return res.data[0]
 
 
 def add_donation_and_unit(donor_id: int, component: str) -> tuple[bool, str]:
-    """Log a donation and create its blood bag (only if donor gave consent)."""
+    """Call atomic log_donation() RPC (enforces consent + 90-day cooldown + Quarantined status)."""
     client = get_client()
-    # Fetch the donor first so we can check their consent and blood group
-    donor_res = client.table("donors").select("*").eq("id", donor_id).execute()
-    if not donor_res.data:
-        return False, "Donor not found."
+    try:
+        res = client.rpc("log_donation", {"p_donor_id": donor_id, "p_component": component}).execute()
+        info = res.data or {}
+        return True, (
+            f"Logged {info.get('blood_group', '')} {component} unit #{info.get('unit_id', '')} "
+            f"as Quarantined (expires {info.get('expires_on', '')})."
+        )
+    except Exception as exc:
+        return False, _extract_rpc_error(exc)
 
-    donor = donor_res.data[0]
-    # Business rule: a donation cannot be recorded without donor consent
-    if not donor["consent"]:
-        return False, "Cannot record donation without donor consent."
 
-    today = date.today()
-    # 1. Insert the donation visit into the donations table
-    don_res = client.table("donations").insert({
-        "donor_id": donor_id,
-        "donation_date": today.isoformat(),
-    }).execute()
-    donation_id = don_res.data[0]["id"]
-
-    # 2. Calculate the expiry date using the component's shelf life, then create the bag
-    expires = today + timedelta(days=SHELF_LIFE_DAYS[component])
-    unit_res = client.table("blood_units").insert({
-        "donation_id": donation_id,
-        "blood_group": donor["blood_group"],
-        "component": component,
-        "collected_on": today.isoformat(),
-        "expires_on": expires.isoformat(),
-        "status": "Available",
-    }).execute()
-
-    unit_id = unit_res.data[0]["id"]
-    log_action("ADD_UNIT", "blood_units", unit_id, {"component": component, "blood_group": donor["blood_group"]})
-    return True, f"Added {donor['blood_group']} {component} bag (expires {expires.isoformat()})."
+def clear_quarantine(unit_id: int) -> tuple[bool, str]:
+    """Call atomic clear_quarantine() RPC to promote a Quarantined bag to Available."""
+    client = get_client()
+    try:
+        client.rpc("clear_quarantine", {"p_unit_id": unit_id}).execute()
+        return True, f"Unit #{unit_id} cleared quarantine and is now Available."
+    except Exception as exc:
+        return False, _extract_rpc_error(exc)
 
 
 def create_request(hospital: str, patient_group: str, component: str, quantity: int, urgency: str) -> dict:
-    """Create a new hospital blood request."""
+    """Create a new hospital blood request (Postgres trigger automatically logs CREATE_REQUEST)."""
     client = get_client()
     res = client.table("requests").insert({
         "hospital": hospital.strip(),
@@ -235,46 +211,23 @@ def create_request(hospital: str, patient_group: str, component: str, quantity: 
         "urgency": urgency,
         "status": "Pending",
     }).execute()
-    req = res.data[0]
-    log_action("CREATE_REQUEST", "requests", req["id"], {"hospital": hospital, "quantity": quantity})
-    return req
+    return res.data[0]
 
 
 def reserve_for_request(request_id: int) -> int:
-    """Call our Postgres reserve_units() function to safely lock & reserve bags."""
+    """Call atomic reserve_units() RPC (locks requests row + FEFO blood_units SKIP LOCKED)."""
     client = get_client()
-    # .rpc() calls the SQL function we created in Supabase (Phase 1)
-    # That SQL function handles locking, FEFO ordering, and audit logging atomically
     res = client.rpc("reserve_units", {"p_request_id": request_id}).execute()
-    # Return how many bags were reserved (or 0 if none were available)
     return int(res.data or 0)
 
 
 def issue_request(request_id: int) -> None:
-    """Mark all Reserved bags for this request as Issued to the hospital."""
+    """Call atomic issue_request() RPC to mark Reserved bags and request as Issued."""
     client = get_client()
-    # Step 1: Change all Reserved bags linked to this request to Issued
-    client.table("blood_units").update({"status": "Issued"}).eq(
-        "request_id", request_id
-    ).eq("status", "Reserved").execute()
-
-    # Step 2: Mark the hospital request itself as Issued
-    client.table("requests").update({"status": "Issued"}).eq("id", request_id).execute()
-    log_action("ISSUE_UNITS", "requests", request_id)
+    client.rpc("issue_request", {"p_request_id": request_id}).execute()
 
 
 def cancel_request(request_id: int) -> None:
-    """Cancel a request and release any Reserved (unexpired) bags back to Available."""
-    today = date.today().isoformat()
+    """Call atomic cancel_request() RPC to release unexpired Reserved bags and cancel request."""
     client = get_client()
-
-    # Only release bags that are Reserved AND still unexpired (.gte = greater than or equal to today).
-    # We never touch Issued bags (already sent to the hospital) or expired bags.
-    client.table("blood_units").update({
-        "status": "Available",
-        "request_id": None,
-    }).eq("request_id", request_id).eq("status", "Reserved").gte("expires_on", today).execute()
-
-    # Mark the request as Cancelled and log the action
-    client.table("requests").update({"status": "Cancelled"}).eq("id", request_id).execute()
-    log_action("CANCEL_REQUEST", "requests", request_id)
+    client.rpc("cancel_request", {"p_request_id": request_id}).execute()
