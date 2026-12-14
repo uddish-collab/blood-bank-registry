@@ -166,13 +166,15 @@ def add_donor(name: str, phone: str, blood_group: str, consent: bool) -> dict:
     """Register a new donor (Postgres trigger automatically logs ADD_DONOR via auth.uid())."""
     client = get_client()
     row = {
-        "name": name.strip(),
+        "name": name.strip(),   # Remove accidental leading/trailing whitespace
         "phone": phone.strip(),
         "blood_group": blood_group,
         "consent": consent,
+        # Only store consent_date when the donor actually signed consent
         "consent_date": date.today().isoformat() if consent else None,
     }
     res = client.table("donors").insert(row).execute()
+    # Supabase trigger trg_audit_donors automatically records ADD_DONOR using auth.uid()
     return res.data[0]
 
 
@@ -180,6 +182,7 @@ def add_donation_and_unit(donor_id: int, component: str) -> tuple[bool, str]:
     """Call atomic log_donation() RPC (enforces consent + 90-day cooldown + Quarantined status)."""
     client = get_client()
     try:
+        # Single atomic Postgres transaction: checks consent, 90-day cooldown, inserts donation + Quarantined unit
         res = client.rpc("log_donation", {"p_donor_id": donor_id, "p_component": component}).execute()
         info = res.data or {}
         return True, (
@@ -187,6 +190,7 @@ def add_donation_and_unit(donor_id: int, component: str) -> tuple[bool, str]:
             f"as Quarantined (expires {info.get('expires_on', '')})."
         )
     except Exception as exc:
+        # Surface Postgres RAISE EXCEPTION messages (e.g. missing consent or 90-day cooldown) cleanly to UI
         return False, _extract_rpc_error(exc)
 
 
@@ -194,6 +198,7 @@ def clear_quarantine(unit_id: int) -> tuple[bool, str]:
     """Call atomic clear_quarantine() RPC to promote a Quarantined bag to Available."""
     client = get_client()
     try:
+        # Locks the unit row and promotes Quarantined -> Available; trigger logs CLEAR_QUARANTINE
         client.rpc("clear_quarantine", {"p_unit_id": unit_id}).execute()
         return True, f"Unit #{unit_id} cleared quarantine and is now Available."
     except Exception as exc:
@@ -217,6 +222,7 @@ def create_request(hospital: str, patient_group: str, component: str, quantity: 
 def reserve_for_request(request_id: int) -> int:
     """Call atomic reserve_units() RPC (locks requests row + FEFO blood_units SKIP LOCKED)."""
     client = get_client()
+    # Postgres locks the request row (FOR UPDATE) and compatible Available bags (SKIP LOCKED) in one transaction
     res = client.rpc("reserve_units", {"p_request_id": request_id}).execute()
     return int(res.data or 0)
 
@@ -224,10 +230,12 @@ def reserve_for_request(request_id: int) -> int:
 def issue_request(request_id: int) -> None:
     """Call atomic issue_request() RPC to mark Reserved bags and request as Issued."""
     client = get_client()
+    # Atomically marks Reserved units -> Issued and request -> Issued; trigger logs ISSUE_UNITS
     client.rpc("issue_request", {"p_request_id": request_id}).execute()
 
 
 def cancel_request(request_id: int) -> None:
     """Call atomic cancel_request() RPC to release unexpired Reserved bags and cancel request."""
     client = get_client()
+    # Atomically releases unexpired Reserved bags -> Available and marks request Cancelled; trigger logs CANCEL_REQUEST
     client.rpc("cancel_request", {"p_request_id": request_id}).execute()

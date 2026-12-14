@@ -781,6 +781,7 @@ def render_table_card(
           }}
           .title {{ font-size: 0.92rem; font-weight: 600; color: #FAFAFA; white-space: nowrap; }}
           .head-right {{ display: flex; align-items: center; gap: 8px; min-width: 0; }}
+          /* Fade out filter pills while the search bar expands inward so they never overlap */
           .pills {{ display: flex; gap: 5px; transition: opacity 0.16s ease; }}
           .head-right:has(.search:focus) .pills,
           .head-right:has(.search:not(:placeholder-shown)) .pills {{
@@ -1067,6 +1068,7 @@ def donation_dialog(donors: list[dict]) -> None:
 @st.dialog("Clear Screening & Release Unit")
 def quarantine_dialog(units: list[dict]) -> None:
     """Popup modal to promote a Quarantined blood unit to Available after lab screening."""
+    # Filter to only bags still waiting in Quarantine
     q_units = [u for u in units if u["status"] == "Quarantined"]
     if not q_units:
         st.info("No blood units are currently in quarantine.")
@@ -1081,6 +1083,7 @@ def quarantine_dialog(units: list[dict]) -> None:
         submitted = st.form_submit_button("Mark Screening Passed (Available)", type="primary", use_container_width=True)
 
     if submitted:
+        # Calls atomic clear_quarantine() RPC; Postgres trigger automatically logs CLEAR_QUARANTINE
         ok, msg = db.clear_quarantine(options[selected_label])
         if ok:
             invalidate_caches()
