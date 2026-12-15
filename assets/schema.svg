@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1165 645" width="1165" height="645" role="img" aria-label="Supabase Schema Visualizer — Blood Bank Registry">
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#27272A" />
+    </pattern>
+    <marker id="fkArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#71717A" />
+    </marker>
+    <style>
+      .card { fill: #18181B; stroke: #2E2E34; stroke-width: 1.25; }
+      .chead { fill: #1F1F24; }
+      .tname { font: 600 13px "Cascadia Code", Consolas, ui-monospace, monospace; fill: #F4F4F5; }
+      .cname { font: 400 12px "Cascadia Code", Consolas, ui-monospace, monospace; fill: #E4E4E7; }
+      .ctype { font: 400 11px "Cascadia Code", Consolas, ui-monospace, monospace; fill: #71717A; text-anchor: end; }
+      .rowline { stroke: #242429; stroke-width: 1; }
+      .wire { fill: none; stroke: #52525B; stroke-width: 1.5; }
+      .pkdot { fill: #F59E0B; }
+      .fkdot { fill: #3ECF8E; }
+      .coldot { fill: #52525B; }
+    </style>
+  </defs>
+
+  <!-- Supabase-style Dot-Grid Canvas -->
+  <rect x="0" y="0" width="1165" height="645" rx="14" fill="#111113" />
+  <rect x="1" y="1" width="1163" height="643" rx="14" fill="url(#dots)" stroke="#27272A" stroke-width="1.25" />
+
+  <!-- Relationship Wires (FK -> PK) -->
+  <!-- donors.id (285,97) -> donations.donor_id (345,123) -->
+  <circle cx="285" cy="97" r="3.5" fill="#F59E0B" />
+  <path class="wire" marker-end="url(#fkArrow)" d="M 288 97 C 316 97, 314 123, 341 123" />
+
+  <!-- donations.id (590,97) -> blood_units.donation_id (650,123) -->
+  <circle cx="590" cy="97" r="3.5" fill="#F59E0B" />
+  <path class="wire" marker-end="url(#fkArrow)" d="M 593 97 C 621 97, 619 123, 646 123" />
+
+  <!-- requests.id (895,404) -> blood_units.request_id (895,279) -->
+  <circle cx="895" cy="404" r="3.5" fill="#F59E0B" />
+  <path class="wire" marker-end="url(#fkArrow)" d="M 898 404 C 928 404, 928 279, 899 279" />
+
+  <!-- staff.id (285,404) -> audit_log.staff_id (345,430) -->
+  <circle cx="285" cy="404" r="3.5" fill="#F59E0B" />
+  <path class="wire" marker-end="url(#fkArrow)" d="M 288 404 C 316 404, 314 430, 341 430" />
+
+  <!-- 1. donors (x=40, y=48, w=245, h=200) -->
+  <g transform="translate(40, 48)">
+    <rect width="245" height="200" rx="8" class="card" />
+    <path d="M 1 8 Q 1 1 8 1 L 237 1 Q 244 1 244 8 L 244 36 L 1 36 Z" class="chead" />
+    <line x1="1" y1="36" x2="244" y2="36" class="rowline" />
+    <rect x="12" y="12" width="12" height="12" rx="2" fill="none" stroke="#3ECF8E" stroke-width="1.3" />
+    <line x1="12" y1="16" x2="24" y2="16" stroke="#3ECF8E" stroke-width="1.1" />
+    <text x="32" y="23" class="tname">donors</text>
+
+    <circle cx="16" cy="49" r="3" class="pkdot" /><text x="26" y="53" class="cname">id</text><text x="233" y="53" class="ctype">int8</text>
+    <line x1="1" y1="62" x2="244" y2="62" class="rowline" />
+    <circle cx="16" cy="75" r="2.2" class="coldot" /><text x="26" y="79" class="cname">name</text><text x="233" y="79" class="ctype">text</text>
+    <line x1="1" y1="88" x2="244" y2="88" class="rowline" />
+    <circle cx="16" cy="101" r="2.2" class="coldot" /><text x="26" y="105" class="cname">phone</text><text x="233" y="105" class="ctype">text</text>
+    <line x1="1" y1="114" x2="244" y2="114" class="rowline" />
+    <circle cx="16" cy="127" r="2.2" class="coldot" /><text x="26" y="131" class="cname">blood_group</text><text x="233" y="131" class="ctype">text</text>
+    <line x1="1" y1="140" x2="244" y2="140" class="rowline" />
+    <circle cx="16" cy="153" r="2.2" class="coldot" /><text x="26" y="157" class="cname">consent</text><text x="233" y="157" class="ctype">bool</text>
+    <line x1="1" y1="166" x2="244" y2="166" class="rowline" />
+    <circle cx="16" cy="179" r="2.2" class="coldot" /><text x="26" y="183" class="cname">consent_date</text><text x="233" y="183" class="ctype">date</text>
+  </g>
+
+  <!-- 2. donations (x=345, y=48, w=245, h=122) -->
+  <g transform="translate(345, 48)">
+    <rect width="245" height="122" rx="8" class="card" />
+    <path d="M 1 8 Q 1 1 8 1 L 237 1 Q 244 1 244 8 L 244 36 L 1 36 Z" class="chead" />
+    <line x1="1" y1="36" x2="244" y2="36" class="rowline" />
+    <rect x="12" y="12" width="12" height="12" rx="2" fill="none" stroke="#3ECF8E" stroke-width="1.3" />
+    <line x1="12" y1="16" x2="24" y2="16" stroke="#3ECF8E" stroke-width="1.1" />
+    <text x="32" y="23" class="tname">donations</text>
+
+    <circle cx="16" cy="49" r="3" class="pkdot" /><text x="26" y="53" class="cname">id</text><text x="233" y="53" class="ctype">int8</text>
+    <line x1="1" y1="62" x2="244" y2="62" class="rowline" />
+    <circle cx="16" cy="75" r="3" class="fkdot" /><text x="26" y="79" class="cname">donor_id</text><text x="233" y="79" class="ctype">int8</text>
+    <line x1="1" y1="88" x2="244" y2="88" class="rowline" />
+    <circle cx="16" cy="101" r="2.2" class="coldot" /><text x="26" y="105" class="cname">donation_date</text><text x="233" y="105" class="ctype">date</text>
+  </g>
+
+  <!-- 3. blood_units (x=650, y=48, w=245, h=252) -->
+  <g transform="translate(650, 48)">
+    <rect width="245" height="252" rx="8" class="card" />
+    <path d="M 1 8 Q 1 1 8 1 L 237 1 Q 244 1 244 8 L 244 36 L 1 36 Z" class="chead" />
+    <line x1="1" y1="36" x2="244" y2="36" class="rowline" />
+    <rect x="12" y="12" width="12" height="12" rx="2" fill="none" stroke="#3ECF8E" stroke-width="1.3" />
+    <line x1="12" y1="16" x2="24" y2="16" stroke="#3ECF8E" stroke-width="1.1" />
+    <text x="32" y="23" class="tname">blood_units</text>
+
+    <circle cx="16" cy="49" r="3" class="pkdot" /><text x="26" y="53" class="cname">id</text><text x="233" y="53" class="ctype">int8</text>
+    <line x1="1" y1="62" x2="244" y2="62" class="rowline" />
+    <circle cx="16" cy="75" r="3" class="fkdot" /><text x="26" y="79" class="cname">donation_id</text><text x="233" y="79" class="ctype">int8</text>
+    <line x1="1" y1="88" x2="244" y2="88" class="rowline" />
+    <circle cx="16" cy="101" r="2.2" class="coldot" /><text x="26" y="105" class="cname">blood_group</text><text x="233" y="105" class="ctype">text</text>
+    <line x1="1" y1="114" x2="244" y2="114" class="rowline" />
+    <circle cx="16" cy="127" r="2.2" class="coldot" /><text x="26" y="131" class="cname">component</text><text x="233" y="131" class="ctype">text</text>
+    <line x1="1" y1="140" x2="244" y2="140" class="rowline" />
+    <circle cx="16" cy="153" r="2.2" class="coldot" /><text x="26" y="157" class="cname">collected_on</text><text x="233" y="157" class="ctype">date</text>
+    <line x1="1" y1="166" x2="244" y2="166" class="rowline" />
+    <circle cx="16" cy="179" r="2.2" class="coldot" /><text x="26" y="183" class="cname">expires_on</text><text x="233" y="183" class="ctype">date</text>
+    <line x1="1" y1="192" x2="244" y2="192" class="rowline" />
+    <circle cx="16" cy="205" r="2.2" class="coldot" /><text x="26" y="209" class="cname">status</text><text x="233" y="209" class="ctype">text</text>
+    <line x1="1" y1="218" x2="244" y2="218" class="rowline" />
+    <circle cx="16" cy="231" r="3" class="fkdot" /><text x="26" y="235" class="cname">request_id</text><text x="233" y="235" class="ctype">int8</text>
+  </g>
+
+  <!-- 4. compatibility_rules (x=945, y=48, w=185, h=122) -->
+  <g transform="translate(945, 48)">
+    <rect width="185" height="122" rx="8" class="card" />
+    <path d="M 1 8 Q 1 1 8 1 L 177 1 Q 184 1 184 8 L 184 36 L 1 36 Z" class="chead" />
+    <line x1="1" y1="36" x2="184" y2="36" class="rowline" />
+    <rect x="12" y="12" width="12" height="12" rx="2" fill="none" stroke="#3ECF8E" stroke-width="1.3" />
+    <line x1="12" y1="16" x2="24" y2="16" stroke="#3ECF8E" stroke-width="1.1" />
+    <text x="32" y="23" class="tname">compatibility_rules</text>
+
+    <circle cx="16" cy="49" r="2.2" class="coldot" /><text x="26" y="53" class="cname">donor_group</text><text x="173" y="53" class="ctype">text</text>
+    <line x1="1" y1="62" x2="184" y2="62" class="rowline" />
+    <circle cx="16" cy="75" r="2.2" class="coldot" /><text x="26" y="79" class="cname">recipient_group</text><text x="173" y="79" class="ctype">text</text>
+    <line x1="1" y1="88" x2="184" y2="88" class="rowline" />
+    <circle cx="16" cy="101" r="2.2" class="coldot" /><text x="26" y="105" class="cname">component</text><text x="173" y="105" class="ctype">text</text>
+  </g>
+
+  <!-- 5. staff (x=40, y=355, w=245, h=122) -->
+  <g transform="translate(40, 355)">
+    <rect width="245" height="122" rx="8" class="card" />
+    <path d="M 1 8 Q 1 1 8 1 L 237 1 Q 244 1 244 8 L 244 36 L 1 36 Z" class="chead" />
+    <line x1="1" y1="36" x2="244" y2="36" class="rowline" />
+    <rect x="12" y="12" width="12" height="12" rx="2" fill="none" stroke="#3ECF8E" stroke-width="1.3" />
+    <line x1="12" y1="16" x2="24" y2="16" stroke="#3ECF8E" stroke-width="1.1" />
+    <text x="32" y="23" class="tname">staff</text>
+
+    <circle cx="16" cy="49" r="3" class="pkdot" /><text x="26" y="53" class="cname">id</text><text x="233" y="53" class="ctype">uuid</text>
+    <line x1="1" y1="62" x2="244" y2="62" class="rowline" />
+    <circle cx="16" cy="75" r="2.2" class="coldot" /><text x="26" y="79" class="cname">email</text><text x="233" y="79" class="ctype">text</text>
+    <line x1="1" y1="88" x2="244" y2="88" class="rowline" />
+    <circle cx="16" cy="101" r="2.2" class="coldot" /><text x="26" y="105" class="cname">full_name</text><text x="233" y="105" class="ctype">text</text>
+  </g>
+
+  <!-- 6. audit_log (x=345, y=355, w=245, h=226) -->
+  <g transform="translate(345, 355)">
+    <rect width="245" height="226" rx="8" class="card" />
+    <path d="M 1 8 Q 1 1 8 1 L 237 1 Q 244 1 244 8 L 244 36 L 1 36 Z" class="chead" />
+    <line x1="1" y1="36" x2="244" y2="36" class="rowline" />
+    <rect x="12" y="12" width="12" height="12" rx="2" fill="none" stroke="#3ECF8E" stroke-width="1.3" />
+    <line x1="12" y1="16" x2="24" y2="16" stroke="#3ECF8E" stroke-width="1.1" />
+    <text x="32" y="23" class="tname">audit_log</text>
+
+    <circle cx="16" cy="49" r="3" class="pkdot" /><text x="26" y="53" class="cname">id</text><text x="233" y="53" class="ctype">int8</text>
+    <line x1="1" y1="62" x2="244" y2="62" class="rowline" />
+    <circle cx="16" cy="75" r="3" class="fkdot" /><text x="26" y="79" class="cname">staff_id</text><text x="233" y="79" class="ctype">uuid</text>
+    <line x1="1" y1="88" x2="244" y2="88" class="rowline" />
+    <circle cx="16" cy="101" r="2.2" class="coldot" /><text x="26" y="105" class="cname">action</text><text x="233" y="105" class="ctype">text</text>
+    <line x1="1" y1="114" x2="244" y2="114" class="rowline" />
+    <circle cx="16" cy="127" r="2.2" class="coldot" /><text x="26" y="131" class="cname">record_type</text><text x="233" y="131" class="ctype">text</text>
+    <line x1="1" y1="140" x2="244" y2="140" class="rowline" />
+    <circle cx="16" cy="153" r="2.2" class="coldot" /><text x="26" y="157" class="cname">record_id</text><text x="233" y="157" class="ctype">int8</text>
+    <line x1="1" y1="166" x2="244" y2="166" class="rowline" />
+    <circle cx="16" cy="179" r="2.2" class="coldot" /><text x="26" y="183" class="cname">details</text><text x="233" y="183" class="ctype">jsonb</text>
+    <line x1="1" y1="192" x2="244" y2="192" class="rowline" />
+    <circle cx="16" cy="205" r="2.2" class="coldot" /><text x="26" y="209" class="cname">created_at</text><text x="233" y="209" class="ctype">timestamptz</text>
+  </g>
+
+  <!-- 7. requests (x=650, y=355, w=245, h=252) -->
+  <g transform="translate(650, 355)">
+    <rect width="245" height="252" rx="8" class="card" />
+    <path d="M 1 8 Q 1 1 8 1 L 237 1 Q 244 1 244 8 L 244 36 L 1 36 Z" class="chead" />
+    <line x1="1" y1="36" x2="244" y2="36" class="rowline" />
+    <rect x="12" y="12" width="12" height="12" rx="2" fill="none" stroke="#3ECF8E" stroke-width="1.3" />
+    <line x1="12" y1="16" x2="24" y2="16" stroke="#3ECF8E" stroke-width="1.1" />
+    <text x="32" y="23" class="tname">requests</text>
+
+    <circle cx="16" cy="49" r="3" class="pkdot" /><text x="26" y="53" class="cname">id</text><text x="233" y="53" class="ctype">int8</text>
+    <line x1="1" y1="62" x2="244" y2="62" class="rowline" />
+    <circle cx="16" cy="75" r="2.2" class="coldot" /><text x="26" y="79" class="cname">hospital</text><text x="233" y="79" class="ctype">text</text>
+    <line x1="1" y1="88" x2="244" y2="88" class="rowline" />
+    <circle cx="16" cy="101" r="2.2" class="coldot" /><text x="26" y="105" class="cname">patient_group</text><text x="233" y="105" class="ctype">text</text>
+    <line x1="1" y1="114" x2="244" y2="114" class="rowline" />
+    <circle cx="16" cy="127" r="2.2" class="coldot" /><text x="26" y="131" class="cname">component</text><text x="233" y="131" class="ctype">text</text>
+    <line x1="1" y1="140" x2="244" y2="140" class="rowline" />
+    <circle cx="16" cy="153" r="2.2" class="coldot" /><text x="26" y="157" class="cname">quantity</text><text x="233" y="157" class="ctype">int4</text>
+    <line x1="1" y1="166" x2="244" y2="166" class="rowline" />
+    <circle cx="16" cy="179" r="2.2" class="coldot" /><text x="26" y="183" class="cname">urgency</text><text x="233" y="183" class="ctype">text</text>
+    <line x1="1" y1="192" x2="244" y2="192" class="rowline" />
+    <circle cx="16" cy="205" r="2.2" class="coldot" /><text x="26" y="209" class="cname">status</text><text x="233" y="209" class="ctype">text</text>
+    <line x1="1" y1="218" x2="244" y2="218" class="rowline" />
+    <circle cx="16" cy="231" r="2.2" class="coldot" /><text x="26" y="235" class="cname">created_at</text><text x="233" y="235" class="ctype">timestamptz</text>
+  </g>
+</svg>

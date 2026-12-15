@@ -53,6 +53,85 @@ Hospital blood banks operate under strict biological shelf lives and emergency d
 
 ---
 
+## Database Schema
+
+<div align="center">
+  <img src="assets/schema.svg" alt="Blood Bank Registry PostgreSQL Schema" width="760" />
+</div>
+
+<details>
+<summary><strong>View all 7 tables &amp; column specifications</strong></summary>
+
+#### `donors`
+| Column | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `bigint` | **PK** |
+| `name` | `text` | Donor full name |
+| `phone` | `text` | Contact number |
+| `blood_group` | `text` | ABO/Rh group (`O-` to `AB+`) |
+| `consent` | `boolean` | Must be `true` before `log_donation()` |
+| `consent_date` | `date` | Date consent was signed |
+
+#### `donations`
+| Column | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `bigint` | **PK** |
+| `donor_id` | `bigint` | **FK** → `donors(id)`; `trg_enforce_donor_cooldown` blocks `< 90` days |
+| `donation_date` | `date` | Collection date |
+
+#### `blood_units`
+| Column | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `bigint` | **PK** |
+| `donation_id` | `bigint` | **FK** → `donations(id)` |
+| `blood_group` | `text` | Donor blood group |
+| `component` | `text` | `Red Cells` (`+42d`), `Platelets` (`+5d`), or `Plasma` (`+365d`) |
+| `collected_on` | `date` | Collection date |
+| `expires_on` | `date` | Deterministic expiry date |
+| `status` | `text` | `CHECK` in `Quarantined`, `Available`, `Reserved`, `Issued`, `Expired` |
+| `request_id` | `bigint` | **FK** (nullable) → `requests(id)` |
+
+#### `requests`
+| Column | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `bigint` | **PK** |
+| `hospital` | `text` | Requesting hospital |
+| `patient_group` | `text` | Recipient blood group |
+| `component` | `text` | Requested component |
+| `quantity` | `integer` | Units required |
+| `urgency` | `text` | `Normal` or `Critical` |
+| `status` | `text` | `Pending`, `Partial`, `Reserved`, `Issued`, or `Cancelled` |
+| `created_at` | `timestamptz` | Creation timestamp |
+
+#### `compatibility_rules`
+| Column | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `donor_group` | `text` | Compatible donor blood group |
+| `recipient_group` | `text` | Target patient blood group (`71` clinically valid rules) |
+| `component` | `text` | `Red Cells`, `Platelets`, or `Plasma` |
+
+#### `staff`
+| Column | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `uuid` | **PK** (matches `auth.uid()`) |
+| `email` | `text` | Staff email synced on login |
+| `full_name` | `text` | Display name for audit attribution |
+
+#### `audit_log`
+| Column | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `bigint` | **PK** |
+| `staff_id` | `uuid` | **FK** → `staff(id)` via `auth.uid()` |
+| `action` | `text` | `ADD_DONOR`, `ADD_UNIT`, `CLEAR_QUARANTINE`, `RESERVE_UNITS`, etc. |
+| `record_type` | `text` | Target table name |
+| `record_id` | `bigint` | Target row ID |
+| `details` | `jsonb` | Structured event metadata |
+| `created_at` | `timestamptz` | Event timestamp (`UPDATE` & `DELETE` revoked) |
+
+</details>
+
+---
+
 ## Tech Stack
 
 | Layer | Technologies |
@@ -89,6 +168,7 @@ blood-bank-registry/
     ├── favicon.png          # Browser favicon & profile avatar
     ├── nezuko_link.svg      # Animated live-prototype link card
     ├── architecture.svg     # System architecture diagram
+    ├── schema.svg           # PostgreSQL relational schema diagram
     └── heartbeat.svg        # Animated footer ECG divider
 ```
 
