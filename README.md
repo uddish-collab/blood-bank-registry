@@ -22,16 +22,24 @@
 
 ## Overview
 
-Hospital blood banks operate under unforgiving biological timelines and life-critical demand. Manual spreadsheets and disconnected logs fail under pressure, leading to expired units, double-booked stock during emergencies, and untraceable handoffs.
+Hospital blood banks operate under strict biological shelf lives and emergency demand where manual logs cause expired inventory, double-booked stock, and audit gaps. **Blood Bank Stock & Donor Coordination Registry** is a clinical operations prototype built to prevent wastage, eliminate concurrent allocation races, and enforce full donor-to-patient traceability.
 
-**Blood Bank Stock & Donor Coordination Registry** is a working clinical operations prototype engineered to eliminate wastage, prevent concurrent allocation races, and enforce complete donor-to-patient traceability inside a minimalist, high-contrast dark interface.
-
-| Operational Challenge | Prototype Solution |
+| Operational Challenge | Engineering Solution |
 | :--- | :--- |
-| **Preventable Expiry Wastage** (`Platelets` expire in **5 days**) | Strict **First-Expired, First-Out (FEFO)** sorting, automated expiry sweeps, and **2-day / 7-day** urgent alerts. |
-| **Concurrent Double-Allocation** during emergency surges | Atomic PostgreSQL RPC (`reserve_units`) using **`FOR UPDATE SKIP LOCKED`** row-level locking. |
-| **Incompatible Transfusion Risk** across ABO/Rh groups | Built-in **71-rule compatibility matrix** across all 8 blood groups and 3 components. |
-| **Consent & Audit Compliance Gaps** | Hard consent gate before donation logging + immutable, staff-attributed **IST (`+05:30`)** audit trail. |
+| **Preventable Expiry** (`Platelets` expire in 5 days) | Strict **First-Expired, First-Out (FEFO)** allocation, auto-expiry sweeps, and urgent expiry alerts. |
+| **Concurrent Double-Booking** | Atomic PostgreSQL RPCs (`FOR UPDATE` / `SKIP LOCKED`) prevent two sessions from reserving the same unit. |
+| **Transfusion Compatibility Risk** | Built-in **71-rule ABO/Rh compatibility matrix** across all 8 blood groups and 3 components. |
+| **Screening & Compliance Gaps** | Mandatory **Quarantine** gate, **90-day donor cooldown** trigger, and **append-only `audit_log`**. |
+
+---
+
+## Key Capabilities
+
+- **Quarantine Screening Gate:** New donations enter `Quarantined` via `log_donation()` and cannot be reserved until cleared to `Available` through `clear_quarantine()`.
+- **90-Day Donor Cooldown & Consent:** A `BEFORE INSERT` PostgreSQL trigger (`enforce_donor_cooldown`) blocks repeat donations within 90 days; consent is enforced before collection.
+- **Atomic Lifecycle RPCs:** `log_donation()`, `clear_quarantine()`, `reserve_units()`, `issue_request()`, and `cancel_request()` execute inside `SECURITY INVOKER` transactions with row-level locks.
+- **Tamper-Proof Audit Trail:** PostgreSQL triggers (`fn_audit_changes`) automatically record every change using `auth.uid()`, with `UPDATE` and `DELETE` revoked from app roles.
+- **Clinical Workspace & Exports:** `0ms` client-side table filtering, interactive SVG analytics, IST (`+05:30`) compliance logs, and one-click `.xlsx` exports.
 
 ---
 
@@ -41,120 +49,72 @@ Hospital blood banks operate under unforgiving biological timelines and life-cri
 
 ```mermaid
 flowchart TD
-    UI["Streamlit Clinical UI (app.py)"] -->|"Authenticated Session"| Auth["Supabase Auth (Staff Login & RLS)"]
-    UI -->|"Typed Actions"| Py["Python Data Layer (db.py)"]
-    Py -->|"Atomic RPCs & Queries"| DB[("Supabase PostgreSQL")]
-    DB -->|"Enforces Rules"| Safety["Safety Guardrails (90-Day Cooldown & Quarantine)"]
-    DB -->|"Auto-Logs Every Change"| Audit["Tamper-Proof Audit Log (Append-Only)"]
-```
+    subgraph App ["Application Layer"]
+        UI["Streamlit Web App (app.py)"]
+        Bridge["Database Bridge (db.py)"]
+        UI -->|"User Actions"| Bridge
+    end
 
-<h3 align="center">Atomic FEFO Fulfillment Flow</h3>
+    subgraph Cloud ["Supabase Cloud"]
+        Auth["Staff Login & Permissions"]
+        DB[("PostgreSQL Database")]
+        Rules["Safety Rules: Quarantine & 90-Day Cooldown"]
+        Log["Append-Only Activity Log"]
 
-```mermaid
-flowchart TD
-    S1["1. Staff clicks Auto-Reserve"] --> S2["2. Lock Hospital Request Row"]
-    S2 --> S3["3. Pick Compatible, Soonest-Expiring Bags (FEFO)"]
-    S3 --> S4["4. Mark Reserved & Auto-Write Audit Log"]
+        DB --> Rules
+        DB --> Log
+    end
+
+    UI -->|"Sign In"| Auth
+    Bridge -->|"Atomic Transactions"| DB
 ```
 
 </div>
 
----
-
-## Technology Stack
-
-| Layer | Technology | Role in Prototype |
-| :--- | :--- | :--- |
-| **Frontend & UI** | **Python, Streamlit** | Multi-screen clinical workspace, modal dialogs, and session-cached state management. |
-| **Visualizations & Styling** | **Custom CSS, `components.html`, SVG/JS** | Dark-luxury `#18181B` / `#F43F5E` theme, `0ms` client-side table search/filtering, interactive donut, line, bar, and heatmap charts. |
-| **Backend & Auth** | **Supabase Auth & PostgREST** | Staff authentication, JWT session persistence across reloads, and Row-Level Security (`TO authenticated`). |
-| **Database & Concurrency** | **Supabase PostgreSQL & PL/pgSQL** | Relational schema (`7` tables), `71` compatibility rules, `5` atomic RPCs (`FOR UPDATE` / `SKIP LOCKED`), cooldown trigger, and trigger-based `audit_log`. |
-| **Reporting & Exports** | **`pandas`, `openpyxl`** | One-click `.xlsx` workbook generation for blood inventory and compliance audit logs. |
+> **How Auto-Reserve Works:** Locks the hospital order → picks compatible, soonest-expiring `Available` units → marks them `Reserved` → records the action automatically.
 
 ---
 
-## Core Engineering Highlights
+## Tech Stack
 
-### 1. Concurrency-Safe Atomic RPCs (`reserve_units` & Full Lifecycle)
-- Matches open hospital requests against **`compatibility_rules`** (`71` clinically valid `(donor_group, recipient_group, component)` rules).
-- Selects only `Available`, non-expired bags (`expires_on >= CURRENT_DATE`) ordered by **soonest `expires_on` first** (FEFO).
-- Runs **`log_donation()`**, **`clear_quarantine()`**, **`reserve_units()`**, **`issue_request()`**, and **`cancel_request()`** as atomic PostgreSQL RPCs with **`FOR UPDATE` / `SKIP LOCKED`** row locking so concurrent staff sessions never double-allocate stock or leave partial state.
-
-### 2. Clinical Safety & Shelf-Life Guardrails
-- **Quarantine Screening Gate:** New donations enter **`Quarantined`** status via `log_donation()` and cannot be reserved until lab screening clears them to `Available` via `clear_quarantine()`.
-- **90-Day Donor Cooldown:** A `BEFORE INSERT` PostgreSQL trigger (`enforce_donor_cooldown`) blocks repeat donations within 90 days of a donor's last donation.
-- **Signed Consent Enforcement:** `log_donation()` blocks blood bag creation unless `donors.consent = true`.
-- **Deterministic Expiry Calculation:** Automatically assigns shelf life on collection (`Red Cells`: **+42 days**, `Platelets`: **+5 days**, `Plasma`: **+365 days**) and marks overdue stock `Expired` on load.
-- **Threshold Monitoring:** Flags **Units Near Expiry** (`≤ 2d` Platelets, `≤ 7d` others) and **Low Stock Alerts** (`< 4` available bags across all `24` group/component pairs).
-
-### 3. Security, RLS & Tamper-Proof Audit Trail
-- **Row-Level Security:** Every table enforces `TO authenticated` policies; all `5` RPCs run as `SECURITY INVOKER`.
-- **Trigger-Based `auth.uid()` Attribution:** PostgreSQL triggers (`fn_audit_changes`) automatically record `ADD_DONOR`, `ADD_UNIT`, `CLEAR_QUARANTINE`, `CREATE_REQUEST`, `RESERVE_UNITS`, `ISSUE_UNITS`, and `CANCEL_REQUEST` using `auth.uid()`.
-- **Append-Only Compliance Log:** `UPDATE` and `DELETE` privileges on `audit_log` are revoked from `authenticated` and `anon`, making audit history tamper-proof from the app.
-
----
-
-## Application Modules
-
-| Screen | Purpose & Capabilities |
+| Layer | Technologies |
 | :--- | :--- |
-| **Login** | Borderless dark authentication screen with animated SVG ECG lines, cookie-backed session restore, and shake validation feedback. |
-| **Registry Dashboard** | 4 hover-glow KPI cards (`Available Units`, `Units Near Expiry`, `Low Stock Alerts`, `Pending Hospital Orders`), `0ms`-searchable **Blood Stock** table, and **Urgent Expiry Schedule**. |
-| **Donors & Stock** | Modal forms (**+ Register Donor**, **+ Log Donation**, **Clear Quarantine**), `Quarantined` & consent filter pills, floating heartbeat toast confirmations, and `.xlsx` inventory export. |
-| **Hospital Requests** | Prioritized **Requests Queue**, **+ New Request** modal, **Compatible Stock Ready** FEFO preview, and one-click **Auto-Reserve**, **Issue**, and **Cancel** actions. |
-| **Audit Log** | Human-readable compliance trail with IST (`+05:30`) timestamps, staff email resolution, category pills (`All / Stock / Requests / Cancelled`), live search, and `.xlsx` export. |
-| **Analytics** | Interactive **Inventory Status** donut ring, **Component Volume** bars, **7-Day Collection Trend** SVG line graph, and component-sliced **Supply vs. Open Hospital Demand** bar graph. |
-| **Profile** | Compact staff session card with animated ECG heartbeat quote paired with an interactive `8 × 3` **Live Stock Coverage Heatmap** (`0–3 Low`, `4–5 Watch`, `6+ Healthy`). |
+| **Frontend** | Python 3.12+, Streamlit, Custom Dark UI, Inline SVG & JS |
+| **Backend & Database** | Supabase Auth, PostgreSQL, PL/pgSQL (`5` atomic RPCs, `4` triggers) |
+| **Exports** | `pandas`, `openpyxl` (`.xlsx`) |
 
 ---
 
-## Database Schema
+## Application Screens
 
-| Table | Purpose | Key Columns |
-| :--- | :--- | :--- |
-| `staff` | Authorized staff directory | `id` (UUID), `email`, `full_name` |
-| `donors` | Registered blood donors | `id`, `name`, `phone`, `blood_group`, `consent`, `consent_date` |
-| `donations` | Donation visit log | `id`, `donor_id` (FK), `donation_date` |
-| `blood_units` | Physical blood bag inventory | `id`, `donation_id` (FK), `blood_group`, `component`, `collected_on`, `expires_on`, `status`, `request_id` |
-| `requests` | Hospital blood orders | `id`, `hospital`, `patient_group`, `component`, `quantity`, `urgency`, `status`, `created_at` |
-| `compatibility_rules` | ABO/Rh transfusion matrix | `71` valid `(donor_group, recipient_group, component)` rules |
-| `audit_log` | Immutable compliance trail | `id`, `staff_id`, `action`, `record_type`, `record_id`, `details` (JSONB), `created_at` |
+| Screen | Purpose |
+| :--- | :--- |
+| **Registry Dashboard** | Live KPIs, instant-search blood stock table, and urgent expiry schedule |
+| **Donors & Stock** | `+ Register Donor`, `+ Log Donation`, `Clear Quarantine` screening, and `.xlsx` export |
+| **Hospital Requests** | Prioritized requests queue, compatible stock preview, and `Auto-Reserve` / `Issue` / `Cancel` |
+| **Audit Log** | IST (`+05:30`) compliance trail with staff attribution and `.xlsx` export |
+| **Analytics** | Inventory status donut, component volume, 7-day trend, and supply vs. demand |
 
 ---
 
-## Repository Layout
+## Project Structure
 
 ```text
 blood-bank-registry/
-├── app.py                   # Streamlit UI, custom dark theme, interactive charts, and clinical workflows
-├── db.py                    # Supabase client, auth/session sync, FEFO RPC wrapper, and DB operations
+├── app.py                   # Streamlit clinical UI, custom theme, charts, and workflows
+├── db.py                    # Supabase client, session sync, and atomic RPC wrappers
 ├── requirements.txt         # Runtime Python dependencies
 ├── .streamlit/
-│   └── config.toml          # Global Streamlit dark-luxury theme (#18181B / #F43F5E)
+│   └── config.toml          # Global Streamlit dark theme (#18181B / #F43F5E)
 └── assets/
     ├── logo.png             # Brand ECG infinity mark
-    ├── favicon.png          # Liquid blood-drop browser favicon & profile avatar
+    ├── favicon.png          # Browser favicon & profile avatar
     ├── nezuko_link.svg      # Animated live-prototype link card
     └── heartbeat.svg        # Animated footer ECG divider
 ```
 
 ---
 
-## Design System & Color Semantics
-
-| Token / Hex | Surface / Semantic Role |
-| :--- | :--- |
-| `#18181B` | Primary matte obsidian canvas & iframe background |
-| `#1F1F23` | Elevated KPI, chart, and table card surfaces (`#2A2A30` hairline borders) |
-| `#F43F5E` | Brand crimson accent, **Low Stock / Critical / Expired** alerts, and active indicators |
-| `#10B981` | **Available / Healthy / Signed** stock & supply bar indicators |
-| `#F59E0B` | **Units Near Expiry / Watch / Issued** warning states |
-| `#06B6D4` | **Pending Orders / Reserved / Plasma** operational highlights |
-| `#A855F7` | **Quarantined** inventory status in Analytics |
-
----
-
 <div align="center">
   <img src="assets/heartbeat.svg" alt="Every unit tracked is a heartbeat kept alive." width="420" />
 </div>
-
