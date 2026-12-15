@@ -1668,30 +1668,6 @@ def render_analytics() -> None:
 # HOSPITAL REQUESTS & AUDIT LOG (PHASE 3, STEP 4)
 # ============================================================
 
-@st.dialog("New Hospital Request")
-def request_dialog() -> None:
-    """Popup modal to create a new hospital blood request."""
-    with st.form("new_request_form", border=False):
-        hospital = st.text_input("Hospital Name", placeholder="City General Hospital")
-        patient_group = st.selectbox("Patient Blood Group", db.BLOOD_GROUPS)
-        component = st.selectbox("Component", db.COMPONENTS)
-        quantity = st.number_input("Quantity (Units)", min_value=1, max_value=50, value=1, step=1)
-        urgency = st.selectbox("Urgency", ["Normal", "Critical"])
-        submitted = st.form_submit_button("Create Request", type="primary", use_container_width=True)
-
-    if submitted:
-        if not hospital.strip():
-            st.error("Please enter a hospital name.")
-            return
-        req = db.create_request(hospital, patient_group, component, int(quantity), urgency)
-        # Prepend straight into memory (0ms) instead of re-fetching blood_units & requests
-        if "cached_requests" in st.session_state:
-            st.session_state["cached_requests"].insert(0, req)
-        st.session_state.pop("cached_audit", None)
-        st.session_state["req_feedback"] = f"Created request #{req['id']} for {hospital.strip()}."
-        st.rerun()
-
-
 def render_hospital_requests() -> None:
     """Display Hospital Requests queue and FEFO Auto-Reserve / Issue / Cancel actions."""
     if not st.session_state.get("dash_loaded"):
@@ -1706,15 +1682,7 @@ def render_hospital_requests() -> None:
     units = st.session_state["cached_units"]
     rules = st.session_state["cached_rules"]
 
-    # Top row: heading on left, + New Request popup button on right
-    hdr_col, btn_col = st.columns([4.2, 1.1])
-    with hdr_col:
-        st.markdown('<div class="dash-title" style="margin-bottom:0;">Hospital Requests</div>', unsafe_allow_html=True)
-    with btn_col:
-        if st.button("+ New Request", type="primary", use_container_width=True):
-            request_dialog()
-
-    st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
+    st.markdown('<div class="dash-title">Hospital Requests</div>', unsafe_allow_html=True)
 
     # Left: Requests Queue table | Right: Fulfill Request + Compatible Stock Ready
     left_col, right_col = st.columns([1.55, 1])

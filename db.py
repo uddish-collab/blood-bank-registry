@@ -205,20 +205,6 @@ def clear_quarantine(unit_id: int) -> tuple[bool, str]:
         return False, _extract_rpc_error(exc)
 
 
-def create_request(hospital: str, patient_group: str, component: str, quantity: int, urgency: str) -> dict:
-    """Create a new hospital blood request (Postgres trigger automatically logs CREATE_REQUEST)."""
-    client = get_client()
-    res = client.table("requests").insert({
-        "hospital": hospital.strip(),
-        "patient_group": patient_group,
-        "component": component,
-        "quantity": quantity,
-        "urgency": urgency,
-        "status": "Pending",
-    }).execute()
-    return res.data[0]
-
-
 def reserve_for_request(request_id: int) -> int:
     """Call atomic reserve_units() RPC (locks requests row + FEFO blood_units SKIP LOCKED)."""
     client = get_client()
