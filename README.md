@@ -58,7 +58,7 @@ Hospital blood banks operate under strict biological shelf lives and emergency d
 | Layer | Technologies |
 | :--- | :--- |
 | **Frontend** | Python 3.12+, Streamlit, Custom Dark UI, Inline SVG & JS |
-| **Backend & Database** | Supabase Auth, PostgreSQL, PL/pgSQL (`5` atomic RPCs, `4` triggers) |
+| **Backend & Database** | Supabase Auth, PostgreSQL, PL/pgSQL |
 | **Exports** | `pandas`, `openpyxl` (`.xlsx`) |
 
 ---
