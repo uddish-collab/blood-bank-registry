@@ -46,29 +46,7 @@ Hospital blood banks operate under strict biological shelf lives and emergency d
 ## System Architecture
 
 <div align="center">
-
-```mermaid
-flowchart TD
-    subgraph App ["Application Layer"]
-        UI["Streamlit Web App (app.py)"]
-        Bridge["Database Bridge (db.py)"]
-        UI -->|"User Actions"| Bridge
-    end
-
-    subgraph Cloud ["Supabase Cloud"]
-        Auth["Staff Login & Permissions"]
-        DB[("PostgreSQL Database")]
-        Rules["Safety Rules: Quarantine & 90-Day Cooldown"]
-        Log["Append-Only Activity Log"]
-
-        DB --> Rules
-        DB --> Log
-    end
-
-    UI -->|"Sign In"| Auth
-    Bridge -->|"Atomic Transactions"| DB
-```
-
+  <img src="assets/architecture.svg" alt="Blood Bank Registry System Architecture" width="760" />
 </div>
 
 > **How Auto-Reserve Works:** Locks the hospital order → picks compatible, soonest-expiring `Available` units → marks them `Reserved` → records the action automatically.
@@ -110,6 +88,7 @@ blood-bank-registry/
     ├── logo.png             # Brand ECG infinity mark
     ├── favicon.png          # Browser favicon & profile avatar
     ├── nezuko_link.svg      # Animated live-prototype link card
+    ├── architecture.svg     # System architecture diagram
     └── heartbeat.svg        # Animated footer ECG divider
 ```
 
